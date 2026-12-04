@@ -288,7 +288,7 @@ jobs:
   # ---------------------------------------------------------------- macos ----
   core-macos:
     name: core-macos-${{ matrix.arch }}
-    runs-on: macos-15
+    runs-on: xcode-27
     timeout-minutes: 360
     strategy:
       fail-fast: false
@@ -380,7 +380,7 @@ jobs:
   media-macos:
     name: media-macos-${{ matrix.arch }}
     needs: core-macos
-    runs-on: macos-15
+    runs-on: xcode-27
     timeout-minutes: 360
     strategy:
       fail-fast: false
