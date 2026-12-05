@@ -10,7 +10,7 @@ cd llvm-build-3
 
 # LLVM 23 enables library PCH reuse. Clang cannot emit one PCH for the x86_64
 # and x86_64h slices passed together, so disable PCH for this multi-arch build.
-xcrun --sdk "$MACOS_SYSROOT" cmake -Wno-dev \
+cmake -Wno-dev \
  -GNinja \
  -DCMAKE_BUILD_TYPE=Release \
  -DCMAKE_DISABLE_PRECOMPILE_HEADERS=ON \
@@ -66,7 +66,7 @@ xcrun --sdk "$MACOS_SYSROOT" cmake -Wno-dev \
 # -DCMAKE_EXE_LINKER_FLAGS="-L$INSTALL_PREFIX/llvm/lib -lc++ -lc++abi -Wl,-rpath,$INSTALL_PREFIX/llvm/lib" \
 # -DCMAKE_MODULE_LINKER_FLAGS="-L$INSTALL_PREFIX/llvm/lib -lc++ -lc++abi -Wl,-rpath,$INSTALL_PREFIX/llvm/lib" \
 
-xcrun cmake --build . --parallel
-xcrun cmake --build . --parallel --target install/strip
+cmake --build . --parallel
+cmake --build . --parallel --target install/strip
 
 )
