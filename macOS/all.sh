@@ -46,24 +46,21 @@ esac
 # `extra` ships its own per-dep tarballs, not the SDK prefix -- skip the packaging below.
 if [[ "$STAGE" == "extra" ]]; then exit 0; fi
 
+# GNU tar invokes external xz; macOS bsdtar can ignore XZ_OPT. Use all cores
+# at a faster preset by default, keeping the .tar.xz release format.
+export XZ_OPT="${XZ_OPT:--T0 -3}"
 if [[ "$STAGE" == "core" ]]; then
   # Ship only the core-owned top-level dirs (allowlist); media is added later.
   core_paths=()
   for d in llvm-libs qt6-static freetype harfbuzz; do
     [[ -e "$INSTALL_PREFIX/$d" ]] && core_paths+=("$INSTALL_PREFIX/$d")
   done
-  # xz (not gzip): the x86_64 core exceeds the 2GB GitHub release-asset limit
-  # enforced by .github/publish-core.sh when gzipped. xz roughly halves it and
-  # matches the Linux core format. XZ_OPT (-T0 -9: all cores, max dictionary) is
-  # best-effort -- honoured when tar shells out to the external xz (installed via
-  # deps.sh); ignored by bsdtar's internal liblzma, which still yields xz ~level6,
-  # itself well under the limit. Either way the output is a valid .tar.xz.
-  XZ_OPT='-T0 -9' tar caf sdk-core-macOS-$TARGET_ARCH.tar.xz "${core_paths[@]}"
+  gtar -cJf "sdk-core-macOS-$TARGET_ARCH.tar.xz" "${core_paths[@]}"
 else
   # media/full: the whole merged prefix is the shippable SDK. xz (not gzip) for
   # a smaller artifact and format uniformity with the Linux SDK. NB: consumers
   # fetch this by name -- the extension change must be mirrored downstream.
   # $SDK_ARCH, not $TARGET_ARCH: score fetches sdk-macOS-aarch64.tar.xz, the same
   # spelling as the Linux/mingw assets and as /opt/ossia-sdk-aarch64.
-  XZ_OPT='-T0 -9' tar caf sdk-macOS-$SDK_ARCH.tar.xz $INSTALL_PREFIX
+  gtar -cJf "sdk-macOS-$SDK_ARCH.tar.xz" "$INSTALL_PREFIX"
 fi

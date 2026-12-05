@@ -8,6 +8,14 @@ mkdir -p llvm-build-3
 cd llvm-build-3
 # set PATH=/opt/score-sdk/llvm/bin:$PATH
 
+# LLVM exposes one option per tool directory, not a global fuzzer switch.
+# Some fuzzers build a dummy main even with libFuzzer disabled.
+fuzzer_options=()
+for dir in ../llvm/llvm/tools/*-fuzzer; do
+  name=$(printf '%s' "${dir##*/}" | tr 'a-z-' 'A-Z_')
+  fuzzer_options+=("-DLLVM_TOOL_${name}_BUILD=OFF")
+done
+
 # LLVM 23 enables library PCH reuse. Clang cannot emit one PCH for the x86_64
 # and x86_64h slices passed together, so disable PCH for this multi-arch build.
 cmake -Wno-dev \
@@ -17,6 +25,16 @@ cmake -Wno-dev \
  -DBUILD_SHARED_LIBS=0 \
  -DLLVM_INCLUDE_TOOLS=1 \
  -DLLVM_BUILD_TOOLS=1 \
+ "${fuzzer_options[@]}" \
+ -DCLANG_TOOL_CLANG_FUZZER_BUILD=OFF \
+ -DCLANG_TOOL_CLANG_IMPORT_TEST_BUILD=OFF \
+ -DLLVM_TOOL_LLVM_STRESS_BUILD=OFF \
+ -DLLVM_TOOL_LLVM_C_TEST_BUILD=OFF \
+ -DLLVM_TOOL_LLVM_EXEGESIS_BUILD=OFF \
+ -DLLVM_TOOL_LLVM_REDUCE_BUILD=OFF \
+ -DLLVM_TOOL_LLVM_SIM_BUILD=OFF \
+ -DLLVM_INCLUDE_BENCHMARKS=OFF \
+ -DLLVM_INCLUDE_DOCS=OFF \
  -DLLVM_INCLUDE_EXAMPLES=0 \
  -DLLVM_INCLUDE_TESTS=0 \
  -DLLVM_ENABLE_CXX1Z=1 \
