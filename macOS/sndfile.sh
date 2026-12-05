@@ -8,7 +8,7 @@ source ./common.sh
 mkdir sndfile-build
 cd sndfile-build
 
-xcrun cmake \
+cmake \
  -GNinja \
  -DBUILD_PROGRAMS=0 \
  -DBUILD_EXAMPLES=0 \
@@ -25,6 +25,6 @@ xcrun cmake \
   $CMAKE_ADDITIONAL_FLAGS \
  ../libsndfile
 
-xcrun cmake --build . --parallel
-xcrun cmake --build . --parallel --target install/strip
+cmake --build . --parallel
+cmake --build . --parallel --target install/strip
 

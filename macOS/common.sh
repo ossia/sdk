@@ -1,5 +1,6 @@
 #!/bin/bash -eux
-export MACOS_SYSROOT=/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk
+MACOS_SYSROOT=$(xcrun --sdk macosx --show-sdk-path)
+export MACOS_SYSROOT
 export NPROC=$(sysctl -n hw.logicalcpu)
 export SDK_ROOT=$PWD
 

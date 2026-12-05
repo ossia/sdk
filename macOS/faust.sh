@@ -4,7 +4,7 @@ source ./common.sh
 source ../common/clone-faust.sh
 
 export PATH=$PATH:$INSTALL_PREFIX/llvm-libs/bin
-xcrun cmake -G Ninja \
+cmake -G Ninja \
   -C faust/build/backends/llvm.cmake \
   -S faust/build \
   -B faust-build \
@@ -29,5 +29,5 @@ xcrun cmake -G Ninja \
   -DCMAKE_VISIBLITY_INLINES_HIDDEN=1 \
   $CMAKE_ADDITIONAL_FLAGS
 
-xcrun cmake --build faust-build
-xcrun cmake --build faust-build --target install/strip
+cmake --build faust-build
+cmake --build faust-build --target install/strip

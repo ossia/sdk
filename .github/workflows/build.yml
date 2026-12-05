@@ -100,7 +100,7 @@ jobs:
 
   macos:
     name: macos-${{ matrix.arch }}
-    runs-on: ${{ matrix.runner }}
+    runs-on: xcode-27
     timeout-minutes: 360
     strategy:
       fail-fast: false
@@ -108,12 +108,9 @@ jobs:
         include:
           - arch: arm64
             prefix_arch: aarch64
-            runner: macos-15
+          # Cross-build the Intel SDK on the same Apple Silicon host.
           - arch: x86_64
             prefix_arch: x86_64
-            # Cross-build x86_64 on an Apple Silicon runner (TARGET_ARCH=x86_64 ->
-            # -arch x86_64;x86_64h) instead of the scarce/deprecated macos-13 Intel runner.
-            runner: macos-15
     steps:
       - uses: actions/checkout@v4
 

@@ -3,7 +3,7 @@
 source ./common.sh
 source ../common/clone-sdl.sh
 
-xcrun cmake \
+cmake \
  -S SDL2-$SDL_VERSION \
  -B sdl-build \
  -GNinja \
@@ -30,7 +30,7 @@ xcrun cmake \
  -DSDL_DLOPEN=0 \
   $CMAKE_ADDITIONAL_FLAGS
 
-xcrun cmake --build sdl-build
-xcrun cmake --build sdl-build --target install/strip
+cmake --build sdl-build
+cmake --build sdl-build --target install/strip
 
 ln -s $INSTALL_PREFIX/SDL2/SDL2.framework/Resources $INSTALL_PREFIX/SDL2/cmake || true
