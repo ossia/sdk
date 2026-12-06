@@ -238,10 +238,13 @@ build_onnxruntime() {
       # onnxruntime must run on any CPU and dispatches its kernels at runtime.
       # build.py needs Python >= 3.10 (`match`); the image's python3 is 3.9, so
       # create-extra.sh installs python3.12 and sets ORT_PYTHON.
+      # --allow_running_as_root: the SDK container runs as root, like every
+      # other Linux SDK build.
       ( cd "$src"
         env -u CFLAGS -u CXXFLAGS -u LDFLAGS CC=gcc CXX=g++ \
         "${ORT_PYTHON:-python3}" tools/ci_build/build.py "${_ORT_DESKTOP_ARGS[@]}" \
           --build_dir "$b" --cmake_generator Ninja --compile_no_warning_as_error \
+          --allow_running_as_root \
           "${eps[@]}" --cmake_extra_defines "${_ORT_DESKTOP_DEFINES[@]}" )
       _ort_so_layout "$src/$b/Release" "$stage" "$v"
       _ort_headers "$src" "$stage"
