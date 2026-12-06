@@ -243,3 +243,13 @@ The same call sites for D3D11, D3D12 and Metal. Needs 0017. **Written on
 Linux and never compiled**: build it on Windows and macOS before relying on
 it. Without it those backends report serial 0 and score keeps its previous
 behaviour there.
+
+### qtbase/0019-rhi-d3d-storage-buffer-views-cover-the-bound-range.patch
+
+The D3D11 and D3D12 backends made storage buffer views from the bound offset
+to the end of the buffer, ignoring the bound size: `length()` on a runtime
+array counted past the published range (score's `test_gfx_aux_resize` and
+`test_gfx_csf_buffer_range`, D3D only). Views now cover the bound range and
+the D3D11 view caches are keyed on offset and size. Verified on Windows by
+linking the patched backends into those tests (D3D11 and D3D12). Not
+submitted upstream yet.
