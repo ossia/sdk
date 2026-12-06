@@ -59,6 +59,8 @@ def main():
         for f in ("LICENSE", "ThirdPartyNotices.txt", "include/onnxruntime_c_api.h",
                   "include/onnxruntime_cxx_api.h", "include/cpu_provider_factory.h"):
             assert os.path.isfile(os.path.join(d, f)), f"missing {f}"
+        with open(os.path.join(d, "VERSION_NUMBER")) as f:
+            assert f.read() == version + "\n", "VERSION_NUMBER"
         lib = os.path.join(d, "lib")
         print("lib/:", sorted(os.listdir(lib)))
         print("include/:", sorted(os.listdir(os.path.join(d, "include"))))

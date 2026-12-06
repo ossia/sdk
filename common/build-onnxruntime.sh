@@ -29,6 +29,7 @@
 #     include/                 C/C++ session headers + enabled-EP factory headers
 #     lib/                     see below
 #     LICENSE, ThirdPartyNotices.txt
+#     VERSION_NUMBER           "<version>\n", as in onnxruntime's source tree
 #   lib/ keeps the identity of Microsoft's packages, so consumers can switch:
 #     macOS  : libonnxruntime.<v>.dylib, + libonnxruntime.1.dylib and
 #              libonnxruntime.dylib symlinks; install name @rpath/libonnxruntime.1.dylib
@@ -271,6 +272,7 @@ build_onnxruntime() {
     *) echo "build-onnxruntime: unknown EXTRA_PLATFORM='$plat'" >&2; exit 1 ;;
   esac
   _ort_notices "$src" "$stage"
+  printf '%s\n' "$v" > "$stage/VERSION_NUMBER"
 
   # Versioned, so a consumer can pin the onnxruntime it wants rather than whatever
   # the release happens to carry.
