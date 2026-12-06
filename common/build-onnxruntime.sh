@@ -137,21 +137,10 @@ build_onnxruntime() {
         # the host SDK's version (minos 26.0 on Xcode 26). Pass it to CMake and in
         # MACOSX_DEPLOYMENT_TARGET (what onnxruntime's own mac pipeline sets).
         # common.sh's CFLAGS/CXXFLAGS carry -ffast-math and their own
-        # -mmacosx-version-min; replace them so neither changes onnxruntime's
-        # numerics or its target. build.py sets every flag it needs, except:
-        # the CoreML EP (coreml/model/model.mm, ConfigureOptimizationHints) uses
-        # MLOptimizationHints (macOS 14.4) and MLSpecializationStrategy (15.0)
-        # behind a compile-time SDK check only, no @available. With an Xcode 16+
-        # SDK and any target below 15.0 -- 13.3 included -- that is an
-        # -Werror=unguarded-availability-new error. Keep it a warning: clang
-        # weak-links the class, and the code only runs when a session sets the
-        # CoreML "ModelSpecializationStrategy" option, which score-addon-onnx
-        # does not (it passes MLComputeUnits only).
+        # -mmacosx-version-min; drop them so neither changes onnxruntime's
+        # numerics or its target. build.py sets every flag it needs.
         ( cd "$src"
-          env -u LDFLAGS -u CFLAGS_NOARCH \
-              CFLAGS="-Wno-error=unguarded-availability-new" \
-              CXXFLAGS="-Wno-error=unguarded-availability-new" \
-              OBJCXXFLAGS="-Wno-error=unguarded-availability-new" \
+          env -u CFLAGS -u CXXFLAGS -u LDFLAGS -u CFLAGS_NOARCH \
               MACOSX_DEPLOYMENT_TARGET="$ORT_MACOS_DEPLOY_TARGET" \
           python3 tools/ci_build/build.py \
             --config Release --build_dir build-mac --parallel ${ORT_JOBS:-} --skip_tests \
