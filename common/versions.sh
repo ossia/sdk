@@ -125,7 +125,12 @@ export FONTCONFIG_VERSION=2.18.4
 export FONTCONFIG_MESON_VERSION=1.11.0
 export EXPAT_VERSION=2.10.0
 # `extra` stage: prebuilt extension dependencies (see common/build-*.sh)
+# wasm and native are pinned separately. Every wasm plugin that needs onnxruntime
+# fetches the same archive under the same FetchContent name, so the wasm pin moves
+# only when all of them (score-addon-onnx, sherpa-plugins, ...) move together.
+# Native builds track the version score-addon-onnx uses for its NuGet runtimes.
 export ONNXRUNTIME_VERSION=1.27.0
+export ONNXRUNTIME_NATIVE_VERSION=1.27.1
 
 # git 2.55 runs maintenance (gc / commit-graph) in the background after clone and
 # fetch. On our many shallow clones it races the very next git command in the

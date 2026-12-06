@@ -1,0 +1,76 @@
+name: Build onnxruntime (macOS arm64)
+
+# `extra` stage for macOS arm64: a from-source onnxruntime shared library
+# (CoreML + XNNPACK, see common/build-onnxruntime.sh) shipped as its own release
+# asset, onnxruntime-<ver>-macos-arm64.tar.xz, for score-addon-onnx to fetch
+# instead of Microsoft's NuGet runtime, which requires macOS 14.
+#
+# Not a job in sdk.yml: it needs nothing from the core/media SDK (it builds with
+# Xcode's clang and onnxruntime's own vendored deps), and an LTO build of
+# onnxruntime is ~2h of macOS runner that only needs redoing when the recipe or
+# the pin changes. Hence the path filters; they do not apply to tag pushes, so
+# every sdkNN release still gets the asset. Publishing follows wasm.yml: an sdkNN
+# tag push -> that tag's release, a master push / dispatch -> continuous.
+
+on:
+  push:
+    branches: [ master ]
+    tags: [ 'sdk*' ]
+    paths:
+      - common/build-onnxruntime.sh
+      - common/versions.sh
+      - macOS/onnxruntime.sh
+      - macOS/common.sh
+      - .github/workflows/onnxruntime.yml
+  pull_request:
+    paths:
+      - common/build-onnxruntime.sh
+      - common/versions.sh
+      - macOS/onnxruntime.sh
+      - macOS/common.sh
+      - .github/workflows/onnxruntime.yml
+  workflow_dispatch:
+
+concurrency:
+  group: onnxruntime-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write   # publish the onnxruntime archive to a release
+
+env:
+  SDK_RELEASE: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'continuous' }}
+  SDK_ROLLING: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  extra-macos:
+    name: extra-macos-arm64
+    runs-on: macos-15
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build onnxruntime (extra)
+        working-directory: macOS
+        env:
+          STAGE: extra
+          TARGET_ARCH: arm64
+        run: |
+          ./deps.sh
+          source ./common.sh
+          ./all.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: onnxruntime-macos-arm64
+          path: macOS/onnxruntime-*-macos-arm64.tar.xz
+          if-no-files-found: error
+
+      - name: Publish onnxruntime to release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for f in macOS/onnxruntime-*-macos-arm64.tar.xz; do
+            bash .github/publish-sdk.sh "$SDK_RELEASE" "$f" "$SDK_ROLLING"
+          done
