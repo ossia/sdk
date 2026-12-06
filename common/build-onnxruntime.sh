@@ -1,47 +1,73 @@
 #!/bin/bash
-# Shared recipe for the `extra` SDK stage: produce a per-platform onnxruntime an
-# addon can drop in.
+# Shared recipe for the `extra` SDK stage: build onnxruntime from source for one
+# platform and package it as a release asset an addon can drop in.
 #
-#   wasm        : STATIC lib built from source with JSPI => -fwasm-exceptions,
-#                 matching score's -sJSPI link (public prebuilts are legacy-EH
-#                 and leave __resumeException undefined at link).
-#   arm desktop : SHARED lib (libonnxruntime.so/.dylib) built from source with the
-#                 accelerator EPs that help score's real-time-CV workload -- MLAS
-#                 +KleidiAI (default on aarch64) plus XNNPACK, and CoreML on Apple.
-#                 Shared, not static: it bundles the EPs + third-party deps
-#                 (abseil/protobuf/onnx/re2/...) inside the .so, so the consumer
-#                 links one library and there are no protobuf/Abseil symbol clashes
-#                 with score's own copies. (Static is only needed for wasm.)
-#                 NOT enabled: ACL, ArmNN (removed from ORT v1.25), DirectML,
-#                 WebGPU, Vulkan/OpenCL. QNN/RKNPU/Hailo are separate runtimes,
-#                 not ORT EPs -- handled as their own `extra` artifacts.
-#   x86_64      : the upstream prebuilt is already well-tuned -> repackage.
+# Every platform builds the same source: $ONNXRUNTIME_VERSION from
+# $ONNXRUNTIME_REF of ossia/onnxruntime (upstream + our patches, see
+# common/versions.sh). Built from source rather than repackaged from Microsoft's
+# NuGet so that every platform gets the SDK's deployment targets (macOS 12.0, the
+# AlmaLinux 9 glibc), the same execution providers, and no telemetry.
 #
-# Output: $SDK_ROOT/onnxruntime-<version>-<platform>[-<arch>].tar.xz
-#   <version> is $ONNXRUNTIME_VERSION for wasm, $ONNXRUNTIME_NATIVE_VERSION for
-#   everything else (see common/versions.sh).
+#   wasm    : STATIC lib built with JSPI => -fwasm-exceptions, matching score's
+#             -sJSPI link (public prebuilts are legacy-EH and leave
+#             __resumeException undefined at link).
+#   desktop : SHARED lib. It bundles the EPs + third-party deps
+#             (abseil/protobuf/onnx/re2/...) inside one library, so the consumer
+#             links one library and there are no protobuf/Abseil symbol clashes
+#             with score's own copies.
+#             Execution providers: the default CPU EP (MLAS; +KleidiAI, ORT's
+#             default on arm64) everywhere, XNNPACK on arm64, CoreML on Apple.
+#             NOT enabled: GPU EPs (CUDA/TensorRT/DirectML/WebGPU), ACL, ArmNN.
+#             QNN/RKNPU/Hailo are separate runtimes, handled as their own
+#             `extra` artifacts.
+#             Telemetry is off (--no_telemetry): since 1.32 build.py enables
+#             1DS telemetry by default for native builds.
 #
-# macOS deployment target of the arm64 build. Microsoft's own macOS packages are
-# built for 14.0 (MACOSX_DEPLOYMENT_TARGET in mac-cpu-packing-jobs.yml), which is
-# what made the NuGet dylib refuse to load on anything older than score's 12.0.
-# The sources themselves still support 12.0: the one C++20 library feature that
-# needs 13.3 (std::chrono's operator<<, logging.cc) is guarded on
-# __MAC_OS_X_VERSION_MIN_REQUIRED and falls back to date.h, and CoreML ops newer
-# than the target are behind @available. So build for the SDK's own target.
+# Output: $SDK_ROOT/onnxruntime-<version>-<tag>.tar.xz, tag one of
+#   wasm macos-arm64 macos-x86_64 linux-x86_64 linux-aarch64 windows-x86_64
+#   windows-arm64. Layout (the contract score-addon-onnx / sherpa-plugins rely on):
+#     include/                 C/C++ session headers + enabled-EP factory headers
+#     lib/                     see below
+#     LICENSE, ThirdPartyNotices.txt
+#   lib/ keeps the identity of Microsoft's packages, so consumers can switch:
+#     macOS  : libonnxruntime.<v>.dylib, + libonnxruntime.1.dylib and
+#              libonnxruntime.dylib symlinks; install name @rpath/libonnxruntime.1.dylib
+#     Linux  : libonnxruntime.so.<v>, + .so.1 and .so symlinks; SONAME libonnxruntime.so.1
+#     Windows: onnxruntime.dll + its import library onnxruntime.lib (MSVC-built,
+#              static CRT; a plain C ABI, so MinGW/clang consumers link it too)
+#     wasm   : libonnxruntime.a
+#
+# macOS deployment target. Microsoft's own macOS packages are built for 14.0
+# (MACOSX_DEPLOYMENT_TARGET in mac-cpu-packing-jobs.yml), which is what made the
+# NuGet dylib refuse to load on anything older than score's 12.0. The sources
+# support 12.0: the one C++20 library feature that needs 13.3 (std::chrono's
+# operator<<, logging.cc) is guarded on __MAC_OS_X_VERSION_MIN_REQUIRED and falls
+# back to date.h, and the CoreML EP's newer APIs are behind @available once
+# ossia/onnxruntime's patch is in. So build for the SDK's own target.
 ORT_MACOS_DEPLOY_TARGET="${ORT_MACOS_DEPLOY_TARGET:-${MACOS_VERSION:-12.0}}"
-source ../common/versions.sh
+source "$(dirname "${BASH_SOURCE[0]}")/versions.sh"
 
-_ort_src() {   # version [ref] -- ensure the pinned onnxruntime source tree exists
+_ort_src() {   # -- ensure the pinned onnxruntime source tree exists, set ORT_SRC_DIR
   # One tree per version+ref: the self-hosted runners keep their work dir, and a
   # tree left by an older pin would otherwise be built under the new one's name.
-  # ref defaults to the upstream tag v<version>; native builds pass
-  # $ONNXRUNTIME_NATIVE_REF (our patched branch/tag of ossia/onnxruntime).
-  local v="$1" ref="${2:-v$1}" dir
+  local v="$ONNXRUNTIME_VERSION" ref="${ONNXRUNTIME_REF:-v$ONNXRUNTIME_VERSION}" dir
   dir="onnxruntime-$v"; [[ "$ref" == "v$v" ]] || dir="onnxruntime-$v-${ref//\//-}"
   [[ -d "$dir" ]] || git clone --quiet --depth 1 --recursive \
     --branch "$ref" https://github.com/ossia/onnxruntime "$dir"
-  ORT_SRC_DIR="$dir"
+  ORT_SRC_DIR="$PWD/$dir"
 }
+
+# build.py arguments shared by every desktop build.
+#   CMAKE_POLICY_VERSION_MINIMUM: XNNPACK pulls psimd, whose
+#   cmake_minimum_required(2.8) CMake 4 refuses outright.
+_ORT_DESKTOP_ARGS=(
+  --config Release --parallel ${ORT_JOBS:-} --skip_tests
+  --build_shared_lib --enable_lto --no_telemetry
+)
+_ORT_DESKTOP_DEFINES=(
+  onnxruntime_BUILD_UNIT_TESTS=OFF
+  CMAKE_POLICY_VERSION_MINIMUM=3.5
+)
 
 # A static archive may legitimately leave libc/libc++ symbols undefined, so grepping
 # for individual names only catches what we already know about. Link a trivial user
@@ -58,13 +84,13 @@ EOF
   rm -rf "$d"
 }
 
-_ort_headers() {   # src stage -- public C/C++ API + enabled-EP provider factory headers
-  local src="$1" stage="$2"
+_ort_headers() {   # src stage [ep...] -- public C/C++ API + enabled-EP factory headers
+  local src="$1" stage="$2" ep; shift 2
   cp -a "$src/include/onnxruntime/core/session/." "$stage/include/"
-  for h in coreml/coreml_provider_factory.h xnnpack/xnnpack_provider_factory.h; do
-    if [[ -f "$src/include/onnxruntime/core/providers/$h" ]]; then
-      cp "$src/include/onnxruntime/core/providers/$h" "$stage/include/"
-    fi
+  # cpu_provider_factory.h is in Microsoft's packages too; XNNPACK has no factory
+  # header (it is appended by name through the generic provider API).
+  for ep in cpu "$@"; do
+    cp "$src/include/onnxruntime/core/providers/$ep/${ep}_provider_factory.h" "$stage/include/"
   done
 }
 
@@ -74,14 +100,13 @@ _ort_headers() {   # src stage -- public C/C++ API + enabled-EP provider factory
 _ort_notices() {   # src stage
   local f
   for f in LICENSE ThirdPartyNotices.txt; do
-    if [[ -f "$1/$f" ]]; then cp "$1/$f" "$2/"; fi
+    cp "$1/$f" "$2/"
   done
 }
 
-# Lay out the libs the way the repackaged NuGet runtimes are (_ort_repackage) and
-# the way consumers expect: one real libonnxruntime.<v>.dylib, and
-# libonnxruntime.1.dylib / libonnxruntime.dylib as symlinks to it. A plain `cp` of
-# CMake's output would dereference its symlink chain into three full copies.
+# Lay out the libs the way consumers expect: one real library and the
+# soname / link-name symlinks to it. A plain `cp` of CMake's output would
+# dereference its symlink chain into three full copies.
 _ort_dylib_layout() {   # builddir stage version
   local b="$1" stage="$2" v="$3"
   [[ -f "$b/libonnxruntime.$v.dylib" ]] ||
@@ -90,18 +115,53 @@ _ort_dylib_layout() {   # builddir stage version
   ln -sf "libonnxruntime.$v.dylib" "$stage/lib/libonnxruntime.1.dylib"
   ln -sf "libonnxruntime.$v.dylib" "$stage/lib/libonnxruntime.dylib"
 }
+_ort_so_layout() {   # builddir stage version
+  local b="$1" stage="$2" v="$3"
+  [[ -f "$b/libonnxruntime.so.$v" ]] ||
+    { echo "build-onnxruntime: no libonnxruntime.so.$v in $b" >&2; exit 1; }
+  cp "$b/libonnxruntime.so.$v" "$stage/lib/"
+  ln -sf "libonnxruntime.so.$v" "$stage/lib/libonnxruntime.so.1"
+  ln -sf libonnxruntime.so.1 "$stage/lib/libonnxruntime.so"
+}
+
+# The dylib must load on every macOS score supports: check what the linker wrote
+# rather than trust that the deployment target reached every object (LTO, asm).
+_ort_check_macos() {   # dylib arch
+  local minos arch
+  minos="$(otool -l "$1" | awk '/LC_BUILD_VERSION/{f=1} f&&$1=="minos"{print $2; exit}')"
+  arch="$(lipo -archs "$1")"
+  echo "build-onnxruntime: $(basename "$1") arch=$arch minos=$minos (wanted $2, $ORT_MACOS_DEPLOY_TARGET)"
+  otool -L "$1"
+  if [[ "$minos" != "$ORT_MACOS_DEPLOY_TARGET" || "$arch" != "$2" ]]; then
+    echo "build-onnxruntime: $1 is $arch/minos $minos, not $2/$ORT_MACOS_DEPLOY_TARGET" >&2
+    exit 1
+  fi
+}
+
+# Report what the .so needs from the system: the highest GLIBC / GLIBCXX symbol
+# versions bound the oldest distro it loads on. Built in the SDK's AlmaLinux 9
+# image, like the rest of the Linux SDK, so it runs wherever score's AppImage runs.
+_ort_check_linux() {   # so
+  echo "build-onnxruntime: $(basename "$1")"
+  objdump -p "$1" | grep -E 'SONAME|NEEDED'
+  local tag
+  for tag in GLIBC GLIBCXX CXXABI; do
+    echo "  max $tag: $(objdump -T "$1" | grep -oE "\b${tag}_[0-9.]+" | sort -uV | tail -1)"
+  done
+  [[ "$(objdump -p "$1" | awk '$1=="SONAME"{print $2}')" == libonnxruntime.so.1 ]] ||
+    { echo "build-onnxruntime: unexpected SONAME" >&2; exit 1; }
+}
 
 build_onnxruntime() {
   local plat="${EXTRA_PLATFORM:?set EXTRA_PLATFORM}"
   local arch="${CPU_ARCH:-${TARGET_ARCH:-$(uname -m)}}"
-  local stage tag out src v="$ONNXRUNTIME_NATIVE_VERSION"
-  if [[ "$plat" == wasm ]]; then v="$ONNXRUNTIME_VERSION"; fi
-  src="onnxruntime-$v"
+  local v="$ONNXRUNTIME_VERSION" stage tag out src b
   stage="$PWD/.ort-stage"; rm -rf "$stage"; mkdir -p "$stage/lib" "$stage/include"
+  _ort_src; src="$ORT_SRC_DIR"
 
   case "$plat" in
     wasm)
-      tag="wasm"; _ort_src "$v"
+      tag="wasm"
       ( cd "$src"
         # build.py hardcodes cmake/external/emsdk, both to install a toolchain and
         # to locate Emscripten.cmake. Point it at ours so it cannot pull its own.
@@ -118,74 +178,99 @@ build_onnxruntime() {
           --build_wasm_static_lib --enable_wasm_simd --enable_wasm_threads \
           --enable_wasm_jspi --skip_tests --parallel --compile_no_warning_as_error \
           --emsdk_version "${EMSDK_VERSION:?EMSDK_VERSION unset}" --skip_submodule_sync \
-          --cmake_extra_defines onnxruntime_BUILD_UNIT_TESTS=OFF
-        cp build-wasm/Release/libonnxruntime_webassembly.a "$stage/lib/libonnxruntime.a"
-        cp -a include/onnxruntime/core/session/. "$stage/include/" )
+          --cmake_extra_defines onnxruntime_BUILD_UNIT_TESTS=OFF )
+      cp "$src/build-wasm/Release/libonnxruntime_webassembly.a" "$stage/lib/libonnxruntime.a"
+      _ort_headers "$src" "$stage"
       _ort_wasm_linktest "$stage"
-      _ort_notices "$src" "$stage"
       ;;
 
     macos)
-      tag="macos-$arch"
-      if [[ "$arch" =~ (arm64|aarch64) ]]; then
-        _ort_src "$v" "${ONNXRUNTIME_NATIVE_REF:-}"; src="$ORT_SRC_DIR"
-        # CMAKE_POLICY_VERSION_MINIMUM: XNNPACK pulls psimd, whose
-        # cmake_minimum_required(2.8) CMake 4 (Homebrew's) refuses outright.
-        # CMAKE_IGNORE_PREFIX_PATH: as everywhere in the SDK (common.sh), keep
-        # Homebrew out. onnxruntime's FetchContent deps try find_package first, and
-        # a Homebrew protobuf (36.x) gets picked over the vendored 21.12, whose
-        # protoc then generates CoreML sources the 36.x headers reject.
-        # Deployment target: build.py only turns --apple_deploy_target into
-        # CMAKE_OSX_DEPLOYMENT_TARGET for --macos framework / iOS builds; for this
-        # plain shared-lib build it only reaches vcpkg, so the dylib silently got
-        # the host SDK's version (minos 26.0 on Xcode 26). Pass it to CMake and in
-        # MACOSX_DEPLOYMENT_TARGET (what onnxruntime's own mac pipeline sets).
-        # common.sh's CFLAGS/CXXFLAGS carry -ffast-math and their own
-        # -mmacosx-version-min; drop them so neither changes onnxruntime's
-        # numerics or its target. build.py sets every flag it needs.
-        ( cd "$src"
-          env -u CFLAGS -u CXXFLAGS -u LDFLAGS -u CFLAGS_NOARCH \
-              MACOSX_DEPLOYMENT_TARGET="$ORT_MACOS_DEPLOY_TARGET" \
-          python3 tools/ci_build/build.py \
-            --config Release --build_dir build-mac --parallel ${ORT_JOBS:-} --skip_tests \
-            --use_coreml --use_xnnpack --osx_arch arm64 \
-            --apple_deploy_target "$ORT_MACOS_DEPLOY_TARGET" \
-            --enable_lto --build_shared_lib \
-            --cmake_extra_defines onnxruntime_BUILD_UNIT_TESTS=OFF \
-                                  CMAKE_POLICY_VERSION_MINIMUM=3.5 \
-                                  CMAKE_OSX_DEPLOYMENT_TARGET="$ORT_MACOS_DEPLOY_TARGET" \
-                                  "CMAKE_IGNORE_PREFIX_PATH=/opt/homebrew;/usr/local" )
-        _ort_dylib_layout "$src/build-mac/Release" "$stage" "$v"
-        _ort_headers "$src" "$stage"
-        _ort_notices "$src" "$stage"
-        _ort_check_macos_target "$stage/lib/libonnxruntime.$v.dylib"
-      else
-        _ort_repackage macos "$arch" "$stage" "$v"
-      fi
+      local osx_arch eps=(--use_coreml) hdrs=(coreml)
+      case "$arch" in
+        arm64|aarch64) osx_arch=arm64; tag=macos-arm64; eps+=(--use_xnnpack) ;;
+        x86_64)        osx_arch=x86_64; tag=macos-x86_64 ;;
+        *) echo "build-onnxruntime: unknown macOS arch '$arch'" >&2; exit 1 ;;
+      esac
+      b="build-mac-$osx_arch"
+      # x86_64 is cross-built on the arm64 runners, as is the rest of the x86_64
+      # SDK; the build tools it compiles (protoc) run under Rosetta.
+      # CMAKE_IGNORE_PREFIX_PATH: as everywhere in the SDK (common.sh), keep
+      # Homebrew out. onnxruntime's FetchContent deps try find_package first, and
+      # a Homebrew protobuf (36.x) gets picked over the vendored one, whose protoc
+      # then generates CoreML sources the 36.x headers reject.
+      # Deployment target: build.py only turns --apple_deploy_target into
+      # CMAKE_OSX_DEPLOYMENT_TARGET for --macos framework / iOS builds; for this
+      # plain shared-lib build it only reaches vcpkg, so the dylib silently got
+      # the host SDK's version (minos 26.0 on Xcode 26). Pass it to CMake and in
+      # MACOSX_DEPLOYMENT_TARGET (what onnxruntime's own mac pipeline sets).
+      # common.sh's CFLAGS/CXXFLAGS carry -ffast-math and their own
+      # -mmacosx-version-min; drop them so neither changes onnxruntime's
+      # numerics or its target. build.py sets every flag it needs.
+      # Warnings stay errors here: that is what proves the CoreML availability
+      # patch (-Werror=unguarded-availability-new at a 12.0 target).
+      ( cd "$src"
+        env -u CFLAGS -u CXXFLAGS -u LDFLAGS -u CFLAGS_NOARCH \
+            MACOSX_DEPLOYMENT_TARGET="$ORT_MACOS_DEPLOY_TARGET" \
+        python3 tools/ci_build/build.py "${_ORT_DESKTOP_ARGS[@]}" \
+          --build_dir "$b" --cmake_generator Ninja "${eps[@]}" --osx_arch "$osx_arch" \
+          --apple_deploy_target "$ORT_MACOS_DEPLOY_TARGET" \
+          --cmake_extra_defines "${_ORT_DESKTOP_DEFINES[@]}" \
+                                CMAKE_OSX_DEPLOYMENT_TARGET="$ORT_MACOS_DEPLOY_TARGET" \
+                                "CMAKE_IGNORE_PREFIX_PATH=/opt/homebrew;/usr/local" )
+      _ort_dylib_layout "$src/$b/Release" "$stage" "$v"
+      _ort_headers "$src" "$stage" "${hdrs[@]}"
+      _ort_check_macos "$stage/lib/libonnxruntime.$v.dylib" "$osx_arch"
       ;;
 
     linux)
-      tag="linux-$arch"
-      if [[ "$arch" =~ (aarch64|arm64) ]]; then
-        _ort_src "$v" "${ONNXRUNTIME_NATIVE_REF:-}"; src="$ORT_SRC_DIR"
-        ( cd "$src"
-          python3 tools/ci_build/build.py \
-            --config Release --build_dir build-linux --parallel --skip_tests \
-            --use_xnnpack --enable_lto --build_shared_lib \
-            --cmake_extra_defines onnxruntime_BUILD_UNIT_TESTS=OFF \
-                                  onnxruntime_USE_ARM_NEON_NCHWC=ON \
-                                  CMAKE_POLICY_VERSION_MINIMUM=3.5 )
-        cp -a "$src"/build-linux/Release/libonnxruntime.so* "$stage/lib/"
-        _ort_headers "$src" "$stage"
-        _ort_notices "$src" "$stage"
-      else
-        _ort_repackage linux "$arch" "$stage" "$v"
-      fi
+      local eps=()
+      case "$arch" in
+        aarch64|arm64) tag=linux-aarch64; eps=(--use_xnnpack --enable_arm_neon_nchwc) ;;
+        x86_64)        tag=linux-x86_64 ;;
+        *) echo "build-onnxruntime: unknown Linux arch '$arch'" >&2; exit 1 ;;
+      esac
+      b="build-linux"
+      # Runs inside the SDK's AlmaLinux 9 image (Linux/create-extra.sh), with
+      # gcc-toolset-14: the toolchain onnxruntime supports on Linux, and its
+      # libstdc++ keeps the .so's GLIBCXX at the system's (gcc 11) level.
+      # common.release.sh's flags carry -march=x86-64-v3 / cortex tuning:
+      # onnxruntime must run on any CPU and dispatches its kernels at runtime.
+      ( cd "$src"
+        env -u CFLAGS -u CXXFLAGS -u LDFLAGS CC=gcc CXX=g++ \
+        python3 tools/ci_build/build.py "${_ORT_DESKTOP_ARGS[@]}" \
+          --build_dir "$b" --cmake_generator Ninja --compile_no_warning_as_error \
+          "${eps[@]}" --cmake_extra_defines "${_ORT_DESKTOP_DEFINES[@]}" )
+      _ort_so_layout "$src/$b/Release" "$stage" "$v"
+      _ort_headers "$src" "$stage"
+      _ort_check_linux "$stage/lib/libonnxruntime.so.$v"
       ;;
 
-    windows) tag="windows-$arch"; _ort_repackage windows "$arch" "$stage" "$v" ;;
+    windows)
+      local eps=()
+      case "$arch" in
+        arm64|aarch64|ARM64) tag=windows-arm64; eps=(--use_xnnpack) ;;
+        x86_64|AMD64)        tag=windows-x86_64 ;;
+        *) echo "build-onnxruntime: unknown Windows arch '$arch'" >&2; exit 1 ;;
+      esac
+      # MSVC, onnxruntime's supported Windows toolchain (MSVC/onnxruntime.sh). The
+      # host arch picks the target: build.py passes -A x64 or -A ARM64 from the
+      # Python it runs under, so it must be a native one.
+      # Static CRT: onnxruntime.dll then imports only system DLLs, and score
+      # (MinGW) does not ship the VC++ redistributable.
+      # Short build dir: MSBuild paths through _deps/ otherwise pass MAX_PATH.
+      b="${ORT_WIN_BUILD_DIR:-C:/ort-b}/$tag"
+      ( cd "$src"
+        python tools/ci_build/build.py "${_ORT_DESKTOP_ARGS[@]}" \
+          --build_dir "$b" --cmake_generator "Visual Studio 17 2022" \
+          --enable_msvc_static_runtime --compile_no_warning_as_error \
+          "${eps[@]}" --cmake_extra_defines "${_ORT_DESKTOP_DEFINES[@]}" )
+      cp "$b/Release/Release/onnxruntime.dll" "$b/Release/Release/onnxruntime.lib" "$stage/lib/"
+      _ort_headers "$src" "$stage"
+      ;;
+
     *) echo "build-onnxruntime: unknown EXTRA_PLATFORM='$plat'" >&2; exit 1 ;;
   esac
+  _ort_notices "$src" "$stage"
 
   # Versioned, so a consumer can pin the onnxruntime it wants rather than whatever
   # the release happens to carry.
@@ -193,47 +278,4 @@ build_onnxruntime() {
   ( cd "$stage" && XZ_OPT='-T0 -9' tar caf "$out" . )
   rm -rf "$stage"
   echo "build-onnxruntime: produced $out"
-}
-
-# The dylib must load on every macOS score supports: check what the linker wrote
-# rather than trust that the deployment target reached every object (LTO, asm).
-_ort_check_macos_target() {   # dylib
-  local minos
-  minos="$(otool -l "$1" | awk '/LC_BUILD_VERSION/{f=1} f&&$1=="minos"{print $2; exit}')"
-  echo "build-onnxruntime: $(basename "$1") minos=$minos (wanted $ORT_MACOS_DEPLOY_TARGET)"
-  if [[ "$minos" != "$ORT_MACOS_DEPLOY_TARGET" ]]; then
-    echo "build-onnxruntime: $1 has minos $minos, not $ORT_MACOS_DEPLOY_TARGET" >&2
-    exit 1
-  fi
-}
-
-_ort_repackage() {   # plat arch stage version -- repackage the upstream prebuilt (x86_64/win)
-  local plat="$1" arch="$2" stage="$3" rid v="$4"
-  case "$plat" in
-    macos)   rid="osx-x64" ;;
-    linux)   rid="linux-x64" ;;
-    windows) rid="win-x64" ;;
-  esac
-  local d; d="$(mktemp -d)"
-  curl -fsSL -o "$d/ort.nupkg" \
-    "https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime/$v/microsoft.ml.onnxruntime.$v.nupkg"
-  unzip -q "$d/ort.nupkg" -d "$d/pkg"
-  local native="$d/pkg/runtimes/$rid/native"
-  [[ -d "$native" ]] || { echo "build-onnxruntime: no $rid runtime in onnxruntime $v" >&2; exit 1; }
-  cp -a "$d/pkg/build/native/include/." "$stage/include/"
-  _ort_notices "$d/pkg" "$stage"
-  case "$plat" in
-    macos)
-      cp "$native/libonnxruntime.dylib" "$stage/lib/libonnxruntime.$v.dylib"
-      ln -sf "libonnxruntime.$v.dylib" "$stage/lib/libonnxruntime.1.dylib"
-      ln -sf "libonnxruntime.$v.dylib" "$stage/lib/libonnxruntime.dylib" ;;
-    linux)
-      cp "$native/libonnxruntime.so" "$stage/lib/libonnxruntime.so.$v"
-      ln -sf "libonnxruntime.so.$v" "$stage/lib/libonnxruntime.so.1"
-      ln -sf libonnxruntime.so.1 "$stage/lib/libonnxruntime.so"
-      cp "$native/libonnxruntime_providers_shared.so" "$stage/lib/" ;;
-    windows)
-      cp "$native/"* "$stage/lib/" ;;
-  esac
-  rm -rf "$d"
 }

@@ -125,17 +125,16 @@ export FONTCONFIG_VERSION=2.18.4
 export FONTCONFIG_MESON_VERSION=1.11.0
 export EXPAT_VERSION=2.10.0
 # `extra` stage: prebuilt extension dependencies (see common/build-*.sh)
-# wasm and native are pinned separately. Every wasm plugin that needs onnxruntime
-# fetches the same archive under the same FetchContent name, so the wasm pin moves
-# only when all of them (score-addon-onnx, sherpa-plugins, ...) move together.
-# Native builds track the version score-addon-onnx uses for its NuGet runtimes.
-export ONNXRUNTIME_VERSION=1.27.0
-export ONNXRUNTIME_NATIVE_VERSION=1.27.1
-# ossia/onnxruntime ref for native builds: upstream v1.27.1 + our patches
-# (CoreML availability guards for macOS < 15, ossia/onnxruntime#2).
-# TODO before merging: switch to the v1.27.1-ossia1 tag once ossia/onnxruntime#2
-# is merged into ossia/v1.27.1 and tagged. Points at the PR branch meanwhile.
-export ONNXRUNTIME_NATIVE_REF=fix/coreml-optimization-hints-availability
+# onnxruntime: one version for every platform, wasm included, built from source
+# (common/build-onnxruntime.sh). Every plugin that needs onnxruntime
+# (score-addon-onnx, sherpa-plugins, ...) fetches the same
+# onnxruntime-<version>-<tag>.tar.xz, so they move together with this pin.
+export ONNXRUNTIME_VERSION=1.32.0
+# ossia/onnxruntime ref to build: upstream v1.32.0 + our patches (CoreML
+# availability guards so the EP builds for macOS 12, ossia/onnxruntime#3).
+# TODO before merging: switch to the v1.32.0-ossia1 tag once ossia/onnxruntime#3
+# is merged into ossia/v1.32.0 and tagged. Points at the PR branch meanwhile.
+export ONNXRUNTIME_REF=fix/coreml-availability-v1.32.0
 
 # git 2.55 runs maintenance (gc / commit-graph) in the background after clone and
 # fetch. On our many shallow clones it races the very next git command in the
