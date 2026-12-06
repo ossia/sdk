@@ -236,9 +236,11 @@ build_onnxruntime() {
       # libstdc++ keeps the .so's GLIBCXX at the system's (gcc 11) level.
       # common.release.sh's flags carry -march=x86-64-v3 / cortex tuning:
       # onnxruntime must run on any CPU and dispatches its kernels at runtime.
+      # build.py needs Python >= 3.10 (`match`); the image's python3 is 3.9, so
+      # create-extra.sh installs python3.12 and sets ORT_PYTHON.
       ( cd "$src"
         env -u CFLAGS -u CXXFLAGS -u LDFLAGS CC=gcc CXX=g++ \
-        python3 tools/ci_build/build.py "${_ORT_DESKTOP_ARGS[@]}" \
+        "${ORT_PYTHON:-python3}" tools/ci_build/build.py "${_ORT_DESKTOP_ARGS[@]}" \
           --build_dir "$b" --cmake_generator Ninja --compile_no_warning_as_error \
           "${eps[@]}" --cmake_extra_defines "${_ORT_DESKTOP_DEFINES[@]}" )
       _ort_so_layout "$src/$b/Release" "$stage" "$v"
@@ -260,9 +262,20 @@ build_onnxruntime() {
       # (MinGW) does not ship the VC++ redistributable.
       # Short build dir: MSBuild paths through _deps/ otherwise pass MAX_PATH.
       b="${ORT_WIN_BUILD_DIR:-C:/ort-b}/$tag"
+      # Whichever Visual Studio the runner has: windows-2022 ships VS 2022 (17),
+      # windows-11-arm a newer one and no 2022 instance.
+      local vs gen
+      vs="$("/c/Program Files (x86)/Microsoft Visual Studio/Installer/vswhere.exe" \
+              -latest -products '*' -property installationVersion | tr -d '\r')"
+      case "${vs%%.*}" in
+        17) gen="Visual Studio 17 2022" ;;
+        18) gen="Visual Studio 18 2026" ;;
+        *) echo "build-onnxruntime: unsupported Visual Studio '$vs'" >&2; exit 1 ;;
+      esac
+      echo "build-onnxruntime: Visual Studio $vs -> $gen"
       ( cd "$src"
         python tools/ci_build/build.py "${_ORT_DESKTOP_ARGS[@]}" \
-          --build_dir "$b" --cmake_generator "Visual Studio 17 2022" \
+          --build_dir "$b" --cmake_generator "$gen" \
           --enable_msvc_static_runtime --compile_no_warning_as_error \
           "${eps[@]}" --cmake_extra_defines "${_ORT_DESKTOP_DEFINES[@]}" )
       cp "$b/Release/Release/onnxruntime.dll" "$b/Release/Release/onnxruntime.lib" "$stage/lib/"

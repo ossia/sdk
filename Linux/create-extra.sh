@@ -24,15 +24,17 @@ cp -rf ../common/* "$image/common/"
 # common.release.sh is the SDK's release env (cmake.sh puts CMake 4 on PATH).
 # No -u: scl_source reads unset variables.
 # patch: onnxruntime's FetchContent deps apply their patches with it.
+# python3.12: onnxruntime's build.py needs >= 3.10, the image's python3 is 3.9.
 docker run --rm \
   -e CPU_ARCH="$CPU_ARCH" \
   -e CI="${CI:-}" \
+  -e ORT_PYTHON=python3.12 \
   -v "$image/common:/common" \
   -v "$image:/image" \
   -w=/image \
   ossia/score-sdk-base \
   /bin/bash -exc '
-    command -v patch >/dev/null || dnf -y install patch
+    dnf -y install patch python3.12
     source scl_source enable gcc-toolset-14
     cp ./CentOS/common.release.sh ./common.sh
     ./cmake.sh
