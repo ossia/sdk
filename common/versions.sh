@@ -131,6 +131,11 @@ export EXPAT_VERSION=2.10.0
 # Native builds track the version score-addon-onnx uses for its NuGet runtimes.
 export ONNXRUNTIME_VERSION=1.27.0
 export ONNXRUNTIME_NATIVE_VERSION=1.27.1
+# ossia/onnxruntime ref for native builds: upstream v1.27.1 + our patches
+# (CoreML availability guards for macOS < 15, ossia/onnxruntime#2).
+# TODO before merging: switch to the v1.27.1-ossia1 tag once ossia/onnxruntime#2
+# is merged into ossia/v1.27.1 and tagged. Points at the PR branch meanwhile.
+export ONNXRUNTIME_NATIVE_REF=fix/coreml-optimization-hints-availability
 
 # git 2.55 runs maintenance (gc / commit-graph) in the background after clone and
 # fetch. On our many shallow clones it races the very next git command in the

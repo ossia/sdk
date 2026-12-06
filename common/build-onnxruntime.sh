@@ -31,12 +31,16 @@
 ORT_MACOS_DEPLOY_TARGET="${ORT_MACOS_DEPLOY_TARGET:-${MACOS_VERSION:-12.0}}"
 source ../common/versions.sh
 
-_ort_src() {   # version -- ensure the pinned onnxruntime source tree exists
-  # One tree per version: the self-hosted runners keep their work dir, and a tree
-  # left by an older pin would otherwise be built under the new version's name.
-  local v="$1"
-  [[ -d "onnxruntime-$v" ]] || git clone --quiet --depth 1 --recursive \
-    --branch "v$v" https://github.com/ossia/onnxruntime "onnxruntime-$v"
+_ort_src() {   # version [ref] -- ensure the pinned onnxruntime source tree exists
+  # One tree per version+ref: the self-hosted runners keep their work dir, and a
+  # tree left by an older pin would otherwise be built under the new one's name.
+  # ref defaults to the upstream tag v<version>; native builds pass
+  # $ONNXRUNTIME_NATIVE_REF (our patched branch/tag of ossia/onnxruntime).
+  local v="$1" ref="${2:-v$1}" dir
+  dir="onnxruntime-$v"; [[ "$ref" == "v$v" ]] || dir="onnxruntime-$v-${ref//\//-}"
+  [[ -d "$dir" ]] || git clone --quiet --depth 1 --recursive \
+    --branch "$ref" https://github.com/ossia/onnxruntime "$dir"
+  ORT_SRC_DIR="$dir"
 }
 
 # A static archive may legitimately leave libc/libc++ symbols undefined, so grepping
@@ -124,7 +128,7 @@ build_onnxruntime() {
     macos)
       tag="macos-$arch"
       if [[ "$arch" =~ (arm64|aarch64) ]]; then
-        _ort_src "$v"
+        _ort_src "$v" "${ONNXRUNTIME_NATIVE_REF:-}"; src="$ORT_SRC_DIR"
         # CMAKE_POLICY_VERSION_MINIMUM: XNNPACK pulls psimd, whose
         # cmake_minimum_required(2.8) CMake 4 (Homebrew's) refuses outright.
         # CMAKE_IGNORE_PREFIX_PATH: as everywhere in the SDK (common.sh), keep
@@ -163,7 +167,7 @@ build_onnxruntime() {
     linux)
       tag="linux-$arch"
       if [[ "$arch" =~ (aarch64|arm64) ]]; then
-        _ort_src "$v"
+        _ort_src "$v" "${ONNXRUNTIME_NATIVE_REF:-}"; src="$ORT_SRC_DIR"
         ( cd "$src"
           python3 tools/ci_build/build.py \
             --config Release --build_dir build-linux --parallel --skip_tests \
