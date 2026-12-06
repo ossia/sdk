@@ -1,0 +1,140 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Jean-Michael Celerier <jmcelerier@sat.qc.ca>
+Date: Sun, 6 Dec 2026 15:42:52 -0500
+Subject: [PATCH] rhi: d3d: storage buffer views cover the bound range
+
+QRhiShaderResourceBinding::bufferLoad/Store/LoadStore take an offset and a
+size, but the D3D11 and D3D12 backends made their views from the offset to
+the end of the buffer. A shader then saw the rest of the allocation as the
+storage buffer: length() on a runtime array counted elements past the bound
+range, and writes could run into data bound elsewhere. The Vulkan, Metal
+and OpenGL backends honour the size.
+
+The views now cover offset .. offset + size when a size is given, clamped
+to the buffer, and the D3D11 view caches are keyed on both.
+---
+ src/gui/rhi/qrhid3d11.cpp | 24 ++++++++++++++----------
+ src/gui/rhi/qrhid3d11_p.h |  8 ++++----
+ src/gui/rhi/qrhid3d12.cpp |  4 +++-
+ 3 files changed, 21 insertions(+), 15 deletions(-)
+
+diff --git a/src/gui/rhi/qrhid3d11.cpp b/src/gui/rhi/qrhid3d11.cpp
+index afabe9b492..9d502c7468 100644
+--- a/src/gui/rhi/qrhid3d11.cpp
++++ b/src/gui/rhi/qrhid3d11.cpp
+@@ -2734,11 +2734,11 @@ void QRhiD3D11::updateShaderResourceBindings(QD3D11ShaderResourceBindings *srbD,
+                     continue;
+                 }
+                 if (nativeBinding.second == -2) {
+-                    if (ID3D11ShaderResourceView *srv = bufD->shaderResourceView(b->u.sbuf.offset))
++                    if (ID3D11ShaderResourceView *srv = bufD->shaderResourceView(b->u.sbuf.offset, b->u.sbuf.maybeSize))
+                         res[st.rbm].textures.append({ nativeBinding.first, srv });
+                     validStage = true;
+                 } else if (st.rbm == RBM_FRAGMENT || st.rbm == RBM_COMPUTE) {
+-                    if (ID3D11UnorderedAccessView *uav = bufD->unorderedAccessView(b->u.sbuf.offset))
++                    if (ID3D11UnorderedAccessView *uav = bufD->unorderedAccessView(b->u.sbuf.offset, b->u.sbuf.maybeSize))
+                         res[st.rbm].uavs.append({ nativeBinding.first, uav });
+                     validStage = true;
+                 }
+@@ -3413,9 +3413,11 @@ void QD3D11Buffer::endFullDynamicBufferUpdateForCurrentFrame()
+     rhiD->context->Unmap(buffer, 0);
+ }
+ 
+-ID3D11UnorderedAccessView *QD3D11Buffer::unorderedAccessView(quint32 offset)
++ID3D11UnorderedAccessView *QD3D11Buffer::unorderedAccessView(quint32 offset, quint32 size)
+ {
+-    auto it = uavs.find(offset);
++    const quint32 viewSize = size ? qMin(size, m_size - offset) : m_size - offset;
++    const quint64 key = (quint64(offset) << 32) | viewSize;
++    auto it = uavs.find(key);
+     if (it != uavs.end())
+         return it.value();
+ 
+@@ -3424,7 +3426,7 @@ ID3D11UnorderedAccessView *QD3D11Buffer::unorderedAccessView(quint32 offset)
+     desc.Format = DXGI_FORMAT_R32_TYPELESS;
+     desc.ViewDimension = D3D11_UAV_DIMENSION_BUFFER;
+     desc.Buffer.FirstElement = offset / 4u;
+-    desc.Buffer.NumElements = aligned(m_size - offset, 4u) / 4u;
++    desc.Buffer.NumElements = aligned(viewSize, 4u) / 4u;
+     desc.Buffer.Flags = D3D11_BUFFER_UAV_FLAG_RAW;
+ 
+     QRHI_RES_RHI(QRhiD3D11);
+@@ -3436,13 +3438,15 @@ ID3D11UnorderedAccessView *QD3D11Buffer::unorderedAccessView(quint32 offset)
+         return nullptr;
+     }
+ 
+-    uavs[offset] = uav;
++    uavs[key] = uav;
+     return uav;
+ }
+ 
+-ID3D11ShaderResourceView *QD3D11Buffer::shaderResourceView(quint32 offset)
++ID3D11ShaderResourceView *QD3D11Buffer::shaderResourceView(quint32 offset, quint32 size)
+ {
+-    auto it = srvs.find(offset);
++    const quint32 viewSize = size ? qMin(size, m_size - offset) : m_size - offset;
++    const quint64 key = (quint64(offset) << 32) | viewSize;
++    auto it = srvs.find(key);
+     if (it != srvs.end())
+         return it.value();
+ 
+@@ -3452,7 +3456,7 @@ ID3D11ShaderResourceView *QD3D11Buffer::shaderResourceView(quint32 offset)
+     desc.Format = DXGI_FORMAT_R32_TYPELESS;
+     desc.ViewDimension = D3D11_SRV_DIMENSION_BUFFEREX;
+     desc.BufferEx.FirstElement = offset / 4u;
+-    desc.BufferEx.NumElements = aligned(m_size - offset, 4u) / 4u;
++    desc.BufferEx.NumElements = aligned(viewSize, 4u) / 4u;
+     desc.BufferEx.Flags = D3D11_BUFFEREX_SRV_FLAG_RAW;
+ 
+     QRHI_RES_RHI(QRhiD3D11);
+@@ -3464,7 +3468,7 @@ ID3D11ShaderResourceView *QD3D11Buffer::shaderResourceView(quint32 offset)
+         return nullptr;
+     }
+ 
+-    srvs[offset] = srv;
++    srvs[key] = srv;
+     return srv;
+ }
+ 
+diff --git a/src/gui/rhi/qrhid3d11_p.h b/src/gui/rhi/qrhid3d11_p.h
+index bfd7efc5db..9778957951 100644
+--- a/src/gui/rhi/qrhid3d11_p.h
++++ b/src/gui/rhi/qrhid3d11_p.h
+@@ -38,14 +38,14 @@ struct QD3D11Buffer : public QRhiBuffer
+     char *beginFullDynamicBufferUpdateForCurrentFrame() override;
+     void endFullDynamicBufferUpdateForCurrentFrame() override;
+ 
+-    ID3D11UnorderedAccessView *unorderedAccessView(quint32 offset);
+-    ID3D11ShaderResourceView *shaderResourceView(quint32 offset);
++    ID3D11UnorderedAccessView *unorderedAccessView(quint32 offset, quint32 size);
++    ID3D11ShaderResourceView *shaderResourceView(quint32 offset, quint32 size);
+ 
+     ID3D11Buffer *buffer = nullptr;
+     char *dynBuf = nullptr;
+     bool hasPendingDynamicUpdates = false;
+-    QHash<quint32, ID3D11UnorderedAccessView *> uavs;
+-    QHash<quint32, ID3D11ShaderResourceView *> srvs;
++    QHash<quint64, ID3D11UnorderedAccessView *> uavs;
++    QHash<quint64, ID3D11ShaderResourceView *> srvs;
+     uint generation = 0;
+     friend class QRhiD3D11;
+ };
+diff --git a/src/gui/rhi/qrhid3d12.cpp b/src/gui/rhi/qrhid3d12.cpp
+index 04349bb053..7062e0486e 100644
+--- a/src/gui/rhi/qrhid3d12.cpp
++++ b/src/gui/rhi/qrhid3d12.cpp
+@@ -1473,8 +1473,10 @@ void QD3D12ShaderResourceBindings::cacheStorageBuffer(QD3D12Stage s,
+     D3D12_UNORDERED_ACCESS_VIEW_DESC uavDesc = {};
+     uavDesc.Format = DXGI_FORMAT_R32_TYPELESS;
+     uavDesc.ViewDimension = D3D12_UAV_DIMENSION_BUFFER;
++    const quint32 viewSize = d.maybeSize ? qMin(d.maybeSize, bufD->m_size - d.offset)
++                                         : bufD->m_size - d.offset;
+     uavDesc.Buffer.FirstElement = d.offset / 4;
+-    uavDesc.Buffer.NumElements = aligned(bufD->m_size - d.offset, 4u) / 4;
++    uavDesc.Buffer.NumElements = aligned(viewSize, 4u) / 4;
+     uavDesc.Buffer.Flags = D3D12_BUFFER_UAV_FLAG_RAW;
+     bindingCache.uavs[s].append({ bufD->handles[0], uavDesc });
+ }
+-- 
+2.43.0
+
