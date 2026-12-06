@@ -53,9 +53,15 @@ def pe_imports(path):
 def main():
     archive, version = sys.argv[1], sys.argv[2]
     print(f"{os.path.basename(archive)}: {os.path.getsize(archive) / 1e6:.1f} MB")
-    with tempfile.TemporaryDirectory() as d:
+    # Not a TemporaryDirectory: Windows cannot delete the DLL while it is
+    # loaded, and the runner's temp dir is discarded anyway.
+    d = tempfile.mkdtemp()
+    if True:
         with tarfile.open(archive) as t:
-            t.extractall(d)
+            if hasattr(tarfile, "data_filter"):
+                t.extractall(d, filter="data")
+            else:
+                t.extractall(d)
         for f in ("LICENSE", "ThirdPartyNotices.txt", "include/onnxruntime_c_api.h",
                   "include/onnxruntime_cxx_api.h", "include/cpu_provider_factory.h"):
             assert os.path.isfile(os.path.join(d, f)), f"missing {f}"
