@@ -102,10 +102,12 @@ equivalent fix lands.
 `QRhiD3D12`'s mipmap generators create typed UAVs in the texture's own format,
 which is invalid for sRGB formats: the dispatch runs with null UAVs and the
 device is removed. sRGB textures created with `UsedWithGenerateMips` are now
-backed by the typeless format of their family, and the generators read and
-write through its UNORM member, so the chain is filtered on encoded values
-(within a fraction of a percent of the Vulkan blit on glTF textures). Not
-submitted upstream yet.
+backed by the typeless format of their family. The generators read through
+its sRGB member, so the chain is filtered on linear values, and write through
+its UNORM member, the shaders encoding to sRGB before each store; the
+precompiled `cs_mipmap_p.h` / `cs_mipmap_3d_p.h` are rebuilt with fxc 10.1
+(`cs_5_0`), which reproduces Qt's previous bytecode exactly from the old
+sources. Not submitted upstream yet.
 
 ### qtbase/0008-rhi-metal-buffer-size-buffer-srb-key.patch
 
