@@ -16,7 +16,8 @@
 #             links one library and there are no protobuf/Abseil symbol clashes
 #             with score's own copies.
 #             Execution providers: the default CPU EP (MLAS; +KleidiAI, ORT's
-#             default on arm64) everywhere, XNNPACK on arm64, CoreML on Apple.
+#             default on arm64) everywhere, XNNPACK on arm64 macOS/Linux (not
+#             with MSVC: its fp16 kernels need <arm_fp16.h>), CoreML on Apple.
 #             NOT enabled: GPU EPs (CUDA/TensorRT/DirectML/WebGPU), ACL, ArmNN.
 #             QNN/RKNPU/Hailo are separate runtimes, handled as their own
 #             `extra` artifacts.
@@ -254,7 +255,9 @@ build_onnxruntime() {
     windows)
       local eps=()
       case "$arch" in
-        arm64|aarch64|ARM64) tag=windows-arm64; eps=(--use_xnnpack) ;;
+        # No XNNPACK: its fp16 microkernels include <arm_fp16.h>, which MSVC
+        # does not have. MLAS + KleidiAI still cover arm64.
+        arm64|aarch64|ARM64) tag=windows-arm64 ;;
         x86_64|AMD64)        tag=windows-x86_64 ;;
         *) echo "build-onnxruntime: unknown Windows arch '$arch'" >&2; exit 1 ;;
       esac

@@ -56,51 +56,54 @@ def main():
     # Not a TemporaryDirectory: Windows cannot delete the DLL while it is
     # loaded, and the runner's temp dir is discarded anyway.
     d = tempfile.mkdtemp()
-    if True:
-        with tarfile.open(archive) as t:
-            if hasattr(tarfile, "data_filter"):
-                t.extractall(d, filter="data")
-            else:
-                t.extractall(d)
-        for f in ("LICENSE", "ThirdPartyNotices.txt", "include/onnxruntime_c_api.h",
-                  "include/onnxruntime_cxx_api.h", "include/cpu_provider_factory.h"):
-            assert os.path.isfile(os.path.join(d, f)), f"missing {f}"
-        with open(os.path.join(d, "VERSION_NUMBER")) as f:
-            assert f.read() == version + "\n", "VERSION_NUMBER"
-        lib = os.path.join(d, "lib")
-        print("lib/:", sorted(os.listdir(lib)))
-        print("include/:", sorted(os.listdir(os.path.join(d, "include"))))
-        if sys.platform == "darwin":
-            real = f"libonnxruntime.{version}.dylib"
-            links = {"libonnxruntime.1.dylib": real, "libonnxruntime.dylib": real}
-            load = "libonnxruntime.1.dylib"
-        elif sys.platform == "win32":
-            real, links, load = "onnxruntime.dll", {}, "onnxruntime.dll"
-            assert os.path.isfile(os.path.join(lib, "onnxruntime.lib")), "missing onnxruntime.lib"
+    with tarfile.open(archive) as t:
+        if hasattr(tarfile, "data_filter"):
+            t.extractall(d, filter="data")
         else:
-            real = f"libonnxruntime.so.{version}"
-            links = {"libonnxruntime.so.1": real, "libonnxruntime.so": "libonnxruntime.so.1"}
-            load = "libonnxruntime.so.1"
-        assert os.path.isfile(os.path.join(lib, real)) and not os.path.islink(os.path.join(lib, real)), real
-        for name, target in links.items():
-            assert os.readlink(os.path.join(lib, name)) == target, f"{name} -> {target}"
-        size = os.path.getsize(os.path.join(lib, real))
-        print(f"{real}: {size / 1e6:.1f} MB")
-        if sys.platform == "win32":
-            print("imports:", ", ".join(pe_imports(os.path.join(lib, real))))
+            t.extractall(d)
+    for f in ("LICENSE", "ThirdPartyNotices.txt", "include/onnxruntime_c_api.h",
+              "include/onnxruntime_cxx_api.h", "include/cpu_provider_factory.h"):
+        assert os.path.isfile(os.path.join(d, f)), f"missing {f}"
+    with open(os.path.join(d, "VERSION_NUMBER")) as f:
+        assert f.read() == version + "\n", "VERSION_NUMBER"
+    lib = os.path.join(d, "lib")
+    print("lib/:", sorted(os.listdir(lib)))
+    print("include/:", sorted(os.listdir(os.path.join(d, "include"))))
+    if sys.platform == "darwin":
+        real = f"libonnxruntime.{version}.dylib"
+        links = {"libonnxruntime.1.dylib": real, "libonnxruntime.dylib": real}
+        load = "libonnxruntime.1.dylib"
+    elif sys.platform == "win32":
+        real, links, load = "onnxruntime.dll", {}, "onnxruntime.dll"
+        assert os.path.isfile(os.path.join(lib, "onnxruntime.lib")), "missing onnxruntime.lib"
+    else:
+        real = f"libonnxruntime.so.{version}"
+        links = {"libonnxruntime.so.1": real, "libonnxruntime.so": "libonnxruntime.so.1"}
+        load = "libonnxruntime.so.1"
+    assert os.path.isfile(os.path.join(lib, real)) and not os.path.islink(os.path.join(lib, real)), real
+    for name, target in links.items():
+        assert os.readlink(os.path.join(lib, name)) == target, f"{name} -> {target}"
+    size = os.path.getsize(os.path.join(lib, real))
+    print(f"{real}: {size / 1e6:.1f} MB")
+    if sys.platform == "win32":
+        print("imports:", ", ".join(pe_imports(os.path.join(lib, real))))
 
-        ort = ctypes.CDLL(os.path.join(lib, load))
+    ort = ctypes.CDLL(os.path.join(lib, load))
 
-        class OrtApiBase(ctypes.Structure):
-            _fields_ = [("GetApi", ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_uint32)),
-                        ("GetVersionString", ctypes.CFUNCTYPE(ctypes.c_char_p))]
+    class OrtApiBase(ctypes.Structure):
+        _fields_ = [("GetApi", ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.c_uint32)),
+                    ("GetVersionString", ctypes.CFUNCTYPE(ctypes.c_char_p))]
 
-        ort.OrtGetApiBase.restype = ctypes.POINTER(OrtApiBase)
-        base = ort.OrtGetApiBase().contents
-        got = base.GetVersionString().decode()
-        print("OrtGetApiBase()->GetVersionString():", got)
-        assert got == version, f"version {got} != {version}"
-        assert base.GetApi(1), "GetApi(1) returned NULL"
+    ort.OrtGetApiBase.restype = ctypes.POINTER(OrtApiBase)
+    base = ort.OrtGetApiBase().contents
+    got = base.GetVersionString().decode()
+    print("OrtGetApiBase()->GetVersionString():", got)
+    assert got == version, f"version {got} != {version}"
+    assert base.GetApi(1), "GetApi(1) returned NULL"
+    if sys.platform == "darwin":
+        # Consumers (sherpa-plugins) link the CoreML EP's factory by name.
+        assert hasattr(ort, "OrtSessionOptionsAppendExecutionProvider_CoreML"), "no CoreML EP"
+        print("OrtSessionOptionsAppendExecutionProvider_CoreML: exported")
     print("smoke test OK")
 
 
