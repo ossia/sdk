@@ -1,0 +1,355 @@
+diff --git a/src/opengl/qopenglfunctions_1_0.h b/src/opengl/qopenglfunctions_1_0.h
+index 31d6324..d2fa56c 100644
+--- a/src/opengl/qopenglfunctions_1_0.h
++++ b/src/opengl/qopenglfunctions_1_0.h
+@@ -26,7 +26,7 @@
+ 
+ QT_BEGIN_NAMESPACE
+ 
+-class Q_OPENGL_EXPORT QOpenGLFunctions_1_0 : public QAbstractOpenGLFunctions
++class Q_OPENGL_VERSIONED_FUNCTIONS_EXPORT QOpenGLFunctions_1_0 : public QAbstractOpenGLFunctions
+ {
+ public:
+     QOpenGLFunctions_1_0();
+diff --git a/src/opengl/qopenglfunctions_1_1.h b/src/opengl/qopenglfunctions_1_1.h
+index dfda911..8894c76 100644
+--- a/src/opengl/qopenglfunctions_1_1.h
++++ b/src/opengl/qopenglfunctions_1_1.h
+@@ -26,7 +26,7 @@
+ 
+ QT_BEGIN_NAMESPACE
+ 
+-class Q_OPENGL_EXPORT QOpenGLFunctions_1_1 : public QAbstractOpenGLFunctions
++class Q_OPENGL_VERSIONED_FUNCTIONS_EXPORT QOpenGLFunctions_1_1 : public QAbstractOpenGLFunctions
+ {
+ public:
+     QOpenGLFunctions_1_1();
+diff --git a/src/opengl/qopenglfunctions_1_2.h b/src/opengl/qopenglfunctions_1_2.h
+index 59e88c9..f8e68c8 100644
+--- a/src/opengl/qopenglfunctions_1_2.h
++++ b/src/opengl/qopenglfunctions_1_2.h
+@@ -27,7 +27,7 @@
+ 
+ QT_BEGIN_NAMESPACE
+ 
+-class Q_OPENGL_EXPORT QOpenGLFunctions_1_2 : public QAbstractOpenGLFunctions
++class Q_OPENGL_VERSIONED_FUNCTIONS_EXPORT QOpenGLFunctions_1_2 : public QAbstractOpenGLFunctions
+ {
+ public:
+     QOpenGLFunctions_1_2();
+diff --git a/src/opengl/qopenglfunctions_1_3.h b/src/opengl/qopenglfunctions_1_3.h
+index e943227..79696ea 100644
+--- a/src/opengl/qopenglfunctions_1_3.h
++++ b/src/opengl/qopenglfunctions_1_3.h
+@@ -26,7 +26,7 @@
+ 
+ QT_BEGIN_NAMESPACE
+ 
+-class Q_OPENGL_EXPORT QOpenGLFunctions_1_3 : public QAbstractOpenGLFunctions
++class Q_OPENGL_VERSIONED_FUNCTIONS_EXPORT QOpenGLFunctions_1_3 : public QAbstractOpenGLFunctions
+ {
+ public:
+     QOpenGLFunctions_1_3();
+diff --git a/src/opengl/qopenglfunctions_1_4.h b/src/opengl/qopenglfunctions_1_4.h
+index d5127ef..f88dc36 100644
+--- a/src/opengl/qopenglfunctions_1_4.h
++++ b/src/opengl/qopenglfunctions_1_4.h
+@@ -26,7 +26,7 @@
+ 
+ QT_BEGIN_NAMESPACE
+ 
+-class Q_OPENGL_EXPORT QOpenGLFunctions_1_4 : public QAbstractOpenGLFunctions
++class Q_OPENGL_VERSIONED_FUNCTIONS_EXPORT QOpenGLFunctions_1_4 : public QAbstractOpenGLFunctions
+ {
+ public:
+     QOpenGLFunctions_1_4();
+diff --git a/src/opengl/qopenglfunctions_1_5.h b/src/opengl/qopenglfunctions_1_5.h
+index ff23be9..297ec04 100644
+--- a/src/opengl/qopenglfunctions_1_5.h
++++ b/src/opengl/qopenglfunctions_1_5.h
+@@ -26,7 +26,7 @@
+ 
+ QT_BEGIN_NAMESPACE
+ 
+-class Q_OPENGL_EXPORT QOpenGLFunctions_1_5 : public QAbstractOpenGLFunctions
++class Q_OPENGL_VERSIONED_FUNCTIONS_EXPORT QOpenGLFunctions_1_5 : public QAbstractOpenGLFunctions
+ {
+ public:
+     QOpenGLFunctions_1_5();
+diff --git a/src/opengl/qopenglfunctions_2_0.h b/src/opengl/qopenglfunctions_2_0.h
+index 3361d5c..3c72cf5 100644
+--- a/src/opengl/qopenglfunctions_2_0.h
++++ b/src/opengl/qopenglfunctions_2_0.h
+@@ -26,7 +26,7 @@
+ 
+ QT_BEGIN_NAMESPACE
+ 
+-class Q_OPENGL_EXPORT QOpenGLFunctions_2_0 : public QAbstractOpenGLFunctions
++class Q_OPENGL_VERSIONED_FUNCTIONS_EXPORT QOpenGLFunctions_2_0 : public QAbstractOpenGLFunctions
+ {
+ public:
+     QOpenGLFunctions_2_0();
+diff --git a/src/opengl/qopenglfunctions_2_1.h b/src/opengl/qopenglfunctions_2_1.h
+index 9f87d53..24463c0 100644
+--- a/src/opengl/qopenglfunctions_2_1.h
++++ b/src/opengl/qopenglfunctions_2_1.h
+@@ -26,7 +26,7 @@
+ 
+ QT_BEGIN_NAMESPACE
+ 
+-class Q_OPENGL_EXPORT QOpenGLFunctions_2_1 : public QAbstractOpenGLFunctions
++class Q_OPENGL_VERSIONED_FUNCTIONS_EXPORT QOpenGLFunctions_2_1 : public QAbstractOpenGLFunctions
+ {
+ public:
+     QOpenGLFunctions_2_1();
+diff --git a/src/opengl/qopenglfunctions_3_0.h b/src/opengl/qopenglfunctions_3_0.h
+index 19f9e6d..f3a9dc5 100644
+--- a/src/opengl/qopenglfunctions_3_0.h
++++ b/src/opengl/qopenglfunctions_3_0.h
+@@ -26,7 +26,7 @@
+ 
+ QT_BEGIN_NAMESPACE
+ 
+-class Q_OPENGL_EXPORT QOpenGLFunctions_3_0 : public QAbstractOpenGLFunctions
++class Q_OPENGL_VERSIONED_FUNCTIONS_EXPORT QOpenGLFunctions_3_0 : public QAbstractOpenGLFunctions
+ {
+ public:
+     QOpenGLFunctions_3_0();
+diff --git a/src/opengl/qopenglfunctions_3_1.h b/src/opengl/qopenglfunctions_3_1.h
+index f3fd92b..6c85711 100644
+--- a/src/opengl/qopenglfunctions_3_1.h
++++ b/src/opengl/qopenglfunctions_3_1.h
+@@ -26,7 +26,7 @@
+ 
+ QT_BEGIN_NAMESPACE
+ 
+-class Q_OPENGL_EXPORT QOpenGLFunctions_3_1 : public QAbstractOpenGLFunctions
++class Q_OPENGL_VERSIONED_FUNCTIONS_EXPORT QOpenGLFunctions_3_1 : public QAbstractOpenGLFunctions
+ {
+ public:
+     QOpenGLFunctions_3_1();
+diff --git a/src/opengl/qopenglfunctions_3_2_compatibility.h b/src/opengl/qopenglfunctions_3_2_compatibility.h
+index 7f1cbbf..fd430a0 100644
+--- a/src/opengl/qopenglfunctions_3_2_compatibility.h
++++ b/src/opengl/qopenglfunctions_3_2_compatibility.h
+@@ -26,7 +26,7 @@
+ 
+ QT_BEGIN_NAMESPACE
+ 
+-class Q_OPENGL_EXPORT QOpenGLFunctions_3_2_Compatibility : public QAbstractOpenGLFunctions
++class Q_OPENGL_VERSIONED_FUNCTIONS_EXPORT QOpenGLFunctions_3_2_Compatibility : public QAbstractOpenGLFunctions
+ {
+ public:
+     QOpenGLFunctions_3_2_Compatibility();
+diff --git a/src/opengl/qopenglfunctions_3_2_core.h b/src/opengl/qopenglfunctions_3_2_core.h
+index 2cc1e57..688f6b5 100644
+--- a/src/opengl/qopenglfunctions_3_2_core.h
++++ b/src/opengl/qopenglfunctions_3_2_core.h
+@@ -26,7 +26,7 @@
+ 
+ QT_BEGIN_NAMESPACE
+ 
+-class Q_OPENGL_EXPORT QOpenGLFunctions_3_2_Core : public QAbstractOpenGLFunctions
++class Q_OPENGL_VERSIONED_FUNCTIONS_EXPORT QOpenGLFunctions_3_2_Core : public QAbstractOpenGLFunctions
+ {
+ public:
+     QOpenGLFunctions_3_2_Core();
+diff --git a/src/opengl/qopenglfunctions_3_3_compatibility.h b/src/opengl/qopenglfunctions_3_3_compatibility.h
+index e3af2f4..d480015 100644
+--- a/src/opengl/qopenglfunctions_3_3_compatibility.h
++++ b/src/opengl/qopenglfunctions_3_3_compatibility.h
+@@ -26,7 +26,7 @@
+ 
+ QT_BEGIN_NAMESPACE
+ 
+-class Q_OPENGL_EXPORT QOpenGLFunctions_3_3_Compatibility : public QAbstractOpenGLFunctions
++class Q_OPENGL_VERSIONED_FUNCTIONS_EXPORT QOpenGLFunctions_3_3_Compatibility : public QAbstractOpenGLFunctions
+ {
+ public:
+     QOpenGLFunctions_3_3_Compatibility();
+diff --git a/src/opengl/qopenglfunctions_3_3_core.h b/src/opengl/qopenglfunctions_3_3_core.h
+index c3e4d12..f238f72 100644
+--- a/src/opengl/qopenglfunctions_3_3_core.h
++++ b/src/opengl/qopenglfunctions_3_3_core.h
+@@ -26,7 +26,7 @@
+ 
+ QT_BEGIN_NAMESPACE
+ 
+-class Q_OPENGL_EXPORT QOpenGLFunctions_3_3_Core : public QAbstractOpenGLFunctions
++class Q_OPENGL_VERSIONED_FUNCTIONS_EXPORT QOpenGLFunctions_3_3_Core : public QAbstractOpenGLFunctions
+ {
+ public:
+     QOpenGLFunctions_3_3_Core();
+diff --git a/src/opengl/qopenglfunctions_4_0_compatibility.h b/src/opengl/qopenglfunctions_4_0_compatibility.h
+index d47b978..17bf105 100644
+--- a/src/opengl/qopenglfunctions_4_0_compatibility.h
++++ b/src/opengl/qopenglfunctions_4_0_compatibility.h
+@@ -26,7 +26,7 @@
+ 
+ QT_BEGIN_NAMESPACE
+ 
+-class Q_OPENGL_EXPORT QOpenGLFunctions_4_0_Compatibility : public QAbstractOpenGLFunctions
++class Q_OPENGL_VERSIONED_FUNCTIONS_EXPORT QOpenGLFunctions_4_0_Compatibility : public QAbstractOpenGLFunctions
+ {
+ public:
+     QOpenGLFunctions_4_0_Compatibility();
+diff --git a/src/opengl/qopenglfunctions_4_0_core.h b/src/opengl/qopenglfunctions_4_0_core.h
+index 6509471..37fa455 100644
+--- a/src/opengl/qopenglfunctions_4_0_core.h
++++ b/src/opengl/qopenglfunctions_4_0_core.h
+@@ -26,7 +26,7 @@
+ 
+ QT_BEGIN_NAMESPACE
+ 
+-class Q_OPENGL_EXPORT QOpenGLFunctions_4_0_Core : public QAbstractOpenGLFunctions
++class Q_OPENGL_VERSIONED_FUNCTIONS_EXPORT QOpenGLFunctions_4_0_Core : public QAbstractOpenGLFunctions
+ {
+ public:
+     QOpenGLFunctions_4_0_Core();
+diff --git a/src/opengl/qopenglfunctions_4_1_compatibility.h b/src/opengl/qopenglfunctions_4_1_compatibility.h
+index 95e52a3..8f81f84 100644
+--- a/src/opengl/qopenglfunctions_4_1_compatibility.h
++++ b/src/opengl/qopenglfunctions_4_1_compatibility.h
+@@ -26,7 +26,7 @@
+ 
+ QT_BEGIN_NAMESPACE
+ 
+-class Q_OPENGL_EXPORT QOpenGLFunctions_4_1_Compatibility : public QAbstractOpenGLFunctions
++class Q_OPENGL_VERSIONED_FUNCTIONS_EXPORT QOpenGLFunctions_4_1_Compatibility : public QAbstractOpenGLFunctions
+ {
+ public:
+     QOpenGLFunctions_4_1_Compatibility();
+diff --git a/src/opengl/qopenglfunctions_4_1_core.h b/src/opengl/qopenglfunctions_4_1_core.h
+index 5ad1921..c845c49 100644
+--- a/src/opengl/qopenglfunctions_4_1_core.h
++++ b/src/opengl/qopenglfunctions_4_1_core.h
+@@ -26,7 +26,7 @@
+ 
+ QT_BEGIN_NAMESPACE
+ 
+-class Q_OPENGL_EXPORT QOpenGLFunctions_4_1_Core : public QAbstractOpenGLFunctions
++class Q_OPENGL_VERSIONED_FUNCTIONS_EXPORT QOpenGLFunctions_4_1_Core : public QAbstractOpenGLFunctions
+ {
+ public:
+     QOpenGLFunctions_4_1_Core();
+diff --git a/src/opengl/qopenglfunctions_4_2_compatibility.h b/src/opengl/qopenglfunctions_4_2_compatibility.h
+index ea09cbb..660a1fa 100644
+--- a/src/opengl/qopenglfunctions_4_2_compatibility.h
++++ b/src/opengl/qopenglfunctions_4_2_compatibility.h
+@@ -32,7 +32,7 @@
+ 
+ QT_BEGIN_NAMESPACE
+ 
+-class Q_OPENGL_EXPORT QOpenGLFunctions_4_2_Compatibility : public QAbstractOpenGLFunctions
++class Q_OPENGL_VERSIONED_FUNCTIONS_EXPORT QOpenGLFunctions_4_2_Compatibility : public QAbstractOpenGLFunctions
+ {
+ public:
+     QOpenGLFunctions_4_2_Compatibility();
+diff --git a/src/opengl/qopenglfunctions_4_2_core.h b/src/opengl/qopenglfunctions_4_2_core.h
+index 18547f4..76fb29b 100644
+--- a/src/opengl/qopenglfunctions_4_2_core.h
++++ b/src/opengl/qopenglfunctions_4_2_core.h
+@@ -32,7 +32,7 @@
+ 
+ QT_BEGIN_NAMESPACE
+ 
+-class Q_OPENGL_EXPORT QOpenGLFunctions_4_2_Core : public QAbstractOpenGLFunctions
++class Q_OPENGL_VERSIONED_FUNCTIONS_EXPORT QOpenGLFunctions_4_2_Core : public QAbstractOpenGLFunctions
+ {
+ public:
+     QOpenGLFunctions_4_2_Core();
+diff --git a/src/opengl/qopenglfunctions_4_3_compatibility.h b/src/opengl/qopenglfunctions_4_3_compatibility.h
+index be02460..a6bd716 100644
+--- a/src/opengl/qopenglfunctions_4_3_compatibility.h
++++ b/src/opengl/qopenglfunctions_4_3_compatibility.h
+@@ -32,7 +32,7 @@
+ 
+ QT_BEGIN_NAMESPACE
+ 
+-class Q_OPENGL_EXPORT QOpenGLFunctions_4_3_Compatibility : public QAbstractOpenGLFunctions
++class Q_OPENGL_VERSIONED_FUNCTIONS_EXPORT QOpenGLFunctions_4_3_Compatibility : public QAbstractOpenGLFunctions
+ {
+ public:
+     QOpenGLFunctions_4_3_Compatibility();
+diff --git a/src/opengl/qopenglfunctions_4_3_core.h b/src/opengl/qopenglfunctions_4_3_core.h
+index e3ff4e1..8ed642a 100644
+--- a/src/opengl/qopenglfunctions_4_3_core.h
++++ b/src/opengl/qopenglfunctions_4_3_core.h
+@@ -33,7 +33,7 @@
+ 
+ QT_BEGIN_NAMESPACE
+ 
+-class Q_OPENGL_EXPORT QOpenGLFunctions_4_3_Core : public QAbstractOpenGLFunctions
++class Q_OPENGL_VERSIONED_FUNCTIONS_EXPORT QOpenGLFunctions_4_3_Core : public QAbstractOpenGLFunctions
+ {
+ public:
+     QOpenGLFunctions_4_3_Core();
+diff --git a/src/opengl/qopenglfunctions_4_4_compatibility.h b/src/opengl/qopenglfunctions_4_4_compatibility.h
+index 9d3e88f..41c1189 100644
+--- a/src/opengl/qopenglfunctions_4_4_compatibility.h
++++ b/src/opengl/qopenglfunctions_4_4_compatibility.h
+@@ -32,7 +32,7 @@ QT_BEGIN_NAMESPACE
+ #undef MemoryBarrier
+ #endif
+ 
+-class Q_OPENGL_EXPORT QOpenGLFunctions_4_4_Compatibility : public QAbstractOpenGLFunctions
++class Q_OPENGL_VERSIONED_FUNCTIONS_EXPORT QOpenGLFunctions_4_4_Compatibility : public QAbstractOpenGLFunctions
+ {
+ public:
+     QOpenGLFunctions_4_4_Compatibility();
+diff --git a/src/opengl/qopenglfunctions_4_4_core.h b/src/opengl/qopenglfunctions_4_4_core.h
+index 014ca55..ae5cf41 100644
+--- a/src/opengl/qopenglfunctions_4_4_core.h
++++ b/src/opengl/qopenglfunctions_4_4_core.h
+@@ -32,7 +32,7 @@
+ 
+ QT_BEGIN_NAMESPACE
+ 
+-class Q_OPENGL_EXPORT QOpenGLFunctions_4_4_Core : public QAbstractOpenGLFunctions
++class Q_OPENGL_VERSIONED_FUNCTIONS_EXPORT QOpenGLFunctions_4_4_Core : public QAbstractOpenGLFunctions
+ {
+ public:
+     QOpenGLFunctions_4_4_Core();
+diff --git a/src/opengl/qopenglfunctions_4_5_compatibility.h b/src/opengl/qopenglfunctions_4_5_compatibility.h
+index f3bf9a6..fbc4312 100644
+--- a/src/opengl/qopenglfunctions_4_5_compatibility.h
++++ b/src/opengl/qopenglfunctions_4_5_compatibility.h
+@@ -32,7 +32,7 @@
+ 
+ QT_BEGIN_NAMESPACE
+ 
+-class Q_OPENGL_EXPORT QOpenGLFunctions_4_5_Compatibility : public QAbstractOpenGLFunctions
++class Q_OPENGL_VERSIONED_FUNCTIONS_EXPORT QOpenGLFunctions_4_5_Compatibility : public QAbstractOpenGLFunctions
+ {
+ public:
+     QOpenGLFunctions_4_5_Compatibility();
+diff --git a/src/opengl/qopenglfunctions_4_5_core.h b/src/opengl/qopenglfunctions_4_5_core.h
+index 9d1dfe2..e3f1bf7 100644
+--- a/src/opengl/qopenglfunctions_4_5_core.h
++++ b/src/opengl/qopenglfunctions_4_5_core.h
+@@ -32,7 +32,7 @@
+ 
+ QT_BEGIN_NAMESPACE
+ 
+-class Q_OPENGL_EXPORT QOpenGLFunctions_4_5_Core : public QAbstractOpenGLFunctions
++class Q_OPENGL_VERSIONED_FUNCTIONS_EXPORT QOpenGLFunctions_4_5_Core : public QAbstractOpenGLFunctions
+ {
+ public:
+     QOpenGLFunctions_4_5_Core();
+diff --git a/src/opengl/qopenglversionfunctions.h b/src/opengl/qopenglversionfunctions.h
+index d2d00b7..54e34ca 100644
+--- a/src/opengl/qopenglversionfunctions.h
++++ b/src/opengl/qopenglversionfunctions.h
+@@ -23,6 +23,12 @@
+ #include <QtCore/qhashfunctions.h>
+ #include <QtGui/qopengl.h>
+ 
++#if defined(QT_STATIC)
++#  define Q_OPENGL_VERSIONED_FUNCTIONS_EXPORT
++#else
++#  define Q_OPENGL_VERSIONED_FUNCTIONS_EXPORT Q_OPENGL_EXPORT
++#endif
++
+ // MemoryBarrier is a macro on some architectures on Windows
+ #ifdef Q_OS_WIN
+ #pragma push_macro("MemoryBarrier")

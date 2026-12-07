@@ -253,3 +253,16 @@ array counted past the published range (score's `test_gfx_aux_resize` and
 the D3D11 view caches are keyed on offset and size. Verified on Windows by
 linking the patched backends into those tests (D3D11 and D3D12). Not
 submitted upstream yet.
+
+### qtbase/0020-opengl-static-builds-do-not-export-versioned-functions.patch
+
+The static-export pick keeps every module's exports in the static libraries,
+so the 26 `QOpenGLFunctions_X_Y` classes become about 15,000 of the exports of
+score.exe on Windows (15,091 measured), where a PE image holds 65,535. Score
+uses none of them, but Qt OpenGL is built in two unity objects that reference
+each other, so linking any of it brings all of them. Score's static Windows
+build reached 65,547 exports and stopped linking. In a static build these
+classes are no longer exported; shared builds keep `Q_OPENGL_EXPORT`. Code
+loaded by the JIT can no longer call a versioned function class on Windows;
+`QOpenGLFunctions` and `QOpenGLExtraFunctions` are unaffected. Not for
+upstream: it only undoes part of the static-export pick.
