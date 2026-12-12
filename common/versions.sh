@@ -125,7 +125,16 @@ export FONTCONFIG_VERSION=2.18.4
 export FONTCONFIG_MESON_VERSION=1.11.0
 export EXPAT_VERSION=2.10.0
 # `extra` stage: prebuilt extension dependencies (see common/build-*.sh)
-export ONNXRUNTIME_VERSION=1.27.0
+# onnxruntime: one version for every platform, wasm included, built from source
+# (common/build-onnxruntime.sh). Every plugin that needs onnxruntime
+# (score-addon-onnx, sherpa-plugins, ...) fetches the same
+# onnxruntime-<version>-<tag>.tar.xz, so they move together with this pin.
+export ONNXRUNTIME_VERSION=1.32.0
+# ossia/onnxruntime ref to build: upstream v1.32.0 + our patches (CoreML
+# availability guards so the EP builds for macOS 12, ossia/onnxruntime#3).
+# TODO before merging: switch to the v1.32.0-ossia1 tag once ossia/onnxruntime#3
+# is merged into ossia/v1.32.0 and tagged. Points at the PR branch meanwhile.
+export ONNXRUNTIME_REF=fix/coreml-availability-v1.32.0
 
 # git 2.55 runs maintenance (gc / commit-graph) in the background after clone and
 # fetch. On our many shallow clones it races the very next git command in the
