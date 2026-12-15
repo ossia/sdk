@@ -1,35 +1,18 @@
-#!/bin/bash
+#!/bin/bash -eu
 
-export VERSION=78
-export SDK_RELEASE=23
+export VERSION=93
+export SDK_RELEASE=31
+export SHA256=f398a9271c363c7a6bb51f57734db9226dd8a89be2bad6792ba906c9e5b0febb
 
-wget https://boostorg.jfrog.io/artifactory/main/release/1.${VERSION}.0/source/boost_1_${VERSION}_0.7z
-wget https://boostorg.jfrog.io/artifactory/main/release/1.${VERSION}.0/source/boost_1_${VERSION}_0.tar.bz2
+NAME=boost_1_${VERSION}_0
 
-7z x boost_1_${VERSION}_0.7z
+curl -fL --retry 3 -O "https://archives.boost.io/release/1.${VERSION}.0/source/${NAME}.tar.bz2"
+echo "${SHA256}  ${NAME}.tar.bz2" | sha256sum -c
 
-# Windows extraction
-mkdir windows
-pushd windows
-mkdir boost_1_${VERSION}_0
-mv ../boost_1_${VERSION}_0/boost boost_1_${VERSION}_0/
-7z a boost_1_${VERSION}_0.zip boost_1_${VERSION}_0
-mv boost_1_${VERSION}_0.zip ..
-popd
-
-rm -rf boost_1_${VERSION}_0
-
-tar xaf boost_1_${VERSION}_0.tar.bz2
-
-# Unix extraction
+rm -rf unix
 mkdir unix
-pushd unix
-mkdir boost_1_${VERSION}_0
-mv ../boost_1_${VERSION}_0/boost boost_1_${VERSION}_0/
-tar caf boost_1_${VERSION}_0.tar.gz boost_1_${VERSION}_0
-mv boost_1_${VERSION}_0.tar.gz ..
-popd
+tar xjf "${NAME}.tar.bz2" -C unix "${NAME}/boost" "${NAME}/README.md" "${NAME}/LICENSE_1_0.txt"
+tar -C unix -czf "${NAME}.tar.gz" "${NAME}"
+rm -rf unix
 
-rm -rf boost_1_${VERSION}_0
-
-rm -rf unix windows
+echo "Upload with: gh release upload sdk${SDK_RELEASE} ${NAME}.tar.gz -R ossia/sdk"
