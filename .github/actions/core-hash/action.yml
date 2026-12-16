@@ -77,7 +77,7 @@ runs:
             plat_files=(
               MSYS/llvm.sh MSYS/llvm-deps.sh MSYS/qt.sh MSYS/freetype.sh
               MSYS/zlib.sh MSYS/cmake.sh MSYS/common.sh MSYS/all.sh MSYS/deps.sh
-              MSYS/dxc.sh
+              MSYS/dxc.sh common/clone-commit.sh
             )
             ;;
           *) echo "core-hash: unknown platform '$platform'" >&2; exit 1 ;;
@@ -97,7 +97,11 @@ runs:
         # WEBP_VERSION and LIBJPEGTURBO_VERSION are here despite living among the
         # media deps: Qt is configured -system-webp and -system-libjpeg, so the
         # core genuinely contains both. See the note on build-media-deps.sh above.
-        core_pins='LLVM_VERSION|LLVM_MINGW_VERSION|OPENSSL_VERSION|QT_VERSION|QTBASE_VERSION|QTSHADERTOOLS_VERSION|CMAKE_VERSION|CMAKE_VERSION_SHORT|PYTHON_VERSION'
+        core_pins='LLVM_VERSION|LLVM_MINGW_VERSION|OPENSSL_VERSION|QT_VERSION|QTBASE_VERSION|QTSHADERTOOLS_VERSION|CMAKE_VERSION|PYTHON_VERSION'
+        case "$platform" in
+          linux) core_pins+='|NINJA_VERSION' ;;
+          windows) core_pins+='|UCONFIG_VERSION' ;;
+        esac
         core_pins+='|WEBP_VERSION|LIBJPEGTURBO_VERSION|FREETYPE_VERSION|HARFBUZZ_VERSION|FONTCONFIG_VERSION|FONTCONFIG_MESON_VERSION|EXPAT_VERSION'
         if [[ "$platform" != macos ]]; then
           files+=(common/bzip2/CMakeLists.txt)

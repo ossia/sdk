@@ -1,9 +1,4 @@
 #!/bin/bash
 
-source ../common/versions.sh
-
-if [[ ! -d portaudio ]]; then
-(
-  git clone $SDK_CLONE_DEPTH https://github.com/portaudio/portaudio
-)
-fi
+source ../common/clone-commit.sh
+sdk_clone_commit portaudio portaudio/portaudio "$PORTAUDIO_VERSION" || exit 1

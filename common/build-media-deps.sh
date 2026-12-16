@@ -427,7 +427,7 @@ _md_build_mp3lame() {
   # mirrors the tarball.
   _md_fetch_tar lame 1 \
     https://github.com/ossia/sdk/releases/download/sdk36/lame-$LAME_VERSION.tar.gz \
-    https://downloads.sourceforge.net/project/lame/lame/${LAME_VERSION%.*}/lame-$LAME_VERSION.tar.gz
+    https://downloads.sourceforge.net/project/lame/lame/$LAME_VERSION/lame-$LAME_VERSION.tar.gz
   ( cd "$MEDIA_DEPS_SRC/lame"
     rm -f config.status
     ./configure --prefix="$(_md_native_prefix)" \

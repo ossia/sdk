@@ -25,7 +25,8 @@ fi
 
 if [[ ! -f "$TOOLS_ROOT/pkg-config.exe" ]]; then
 (
-  git clone $SDK_CLONE_DEPTH https://github.com/skeeto/u-config || true
+  source ../common/clone-commit.sh
+  sdk_clone_commit u-config skeeto/u-config "$UCONFIG_VERSION" || exit 1
 
   cd u-config
   # upstream renamed the entry point: win32_main.c -> main_windows.c
