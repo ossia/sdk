@@ -2,6 +2,7 @@
 !Dockerfile*
 !.gitattributes
 !.gitignore
+!/renovate.json5
 !.gitkeep
 !*.md
 !*.sh

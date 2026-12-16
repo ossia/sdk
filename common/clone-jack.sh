@@ -1,7 +1,4 @@
 #!/bin/bash
 
-source ../common/versions.sh
-
-if [[ ! -d jack2 ]]; then
-  git clone $SDK_CLONE_DEPTH https://github.com/jackaudio/jack2
-fi
+source ../common/clone-commit.sh
+sdk_clone_commit jack2 jackaudio/jack2 "$JACK_VERSION" || exit 1

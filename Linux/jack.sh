@@ -2,6 +2,6 @@
 
 source ./common.sh
 
-$GIT clone https://github.com/jackaudio/jack2
+source ../common/clone-jack.sh
 mkdir -p $INSTALL_PREFIX/jack/include
 cp -rf jack2/common/jack $INSTALL_PREFIX/jack/include/

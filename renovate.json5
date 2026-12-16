@@ -1,0 +1,130 @@
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  extends: ["config:recommended", ":dependencyDashboard", ":semanticCommits"],
+  schedule: ["* * * * 1"],
+  dependencyDashboard: { title: "3rd-party dependency dashboard", osvVulnerabilitySummary: "all" },
+  prConcurrentLimit: 4,
+  labels: ["dependencies"],
+  osvVulnerabilityAlerts: true,
+  vulnerabilityAlerts: { enabled: true, labels: ["security"] },
+  automerge: false,
+
+  // Opt in per pin. Don't scan old SDKs, patches, or arbitrary shell URLs.
+  enabledManagers: ["custom.regex"],
+  customManagers: [
+    {
+      customType: "regex",
+      managerFilePatterns: ["/^common/versions\\.sh$/"],
+      matchStrings: [
+        "# renovate: datasource=(?<datasource>github-tags|git-tags|custom\\.lame) depName=(?<depName>\\S+)(?: packageName=(?<packageName>\\S+))?\\r?\\nexport [A-Z0-9_]+_VERSION=(?<currentValue>[^\\s#]+)",
+      ],
+      // Match only release tags (not FFmpeg's -dev, LLVM's -rc, etc.).
+      versioningTemplate: "regex:^v?(?<major>\\d+)\\.(?<minor>\\d+)(?:\\.(?<patch>\\d+))?$",
+    },
+    {
+      customType: "regex",
+      managerFilePatterns: ["/^common/versions\\.sh$/"],
+      matchStrings: [
+        "# renovate: datasource=git-refs depName=(?<depName>\\S+) branch=(?<currentValue>\\S+)(?: packageName=(?<packageName>\\S+))?\\r?\\nexport [A-Z0-9_]+_VERSION=(?<currentDigest>[0-9a-f]{40})",
+      ],
+      datasourceTemplate: "git-refs",
+      packageNameTemplate: "{{#if packageName}}{{{packageName}}}{{else}}https://github.com/{{{depName}}}{{/if}}",
+      versioningTemplate: "exact",
+    },
+    // These tags use non-dot separators. Convert in both directions so the
+    // build scripts and the cache keys continue to see ordinary x.y.z pins.
+    {
+      customType: "regex",
+      managerFilePatterns: ["/^common/versions\\.sh$/"],
+      matchStrings: ["export FREETYPE_VERSION=(?<currentValue>[0-9.]+)"],
+      depNameTemplate: "freetype/freetype",
+      datasourceTemplate: "github-tags",
+      currentValueTemplate: "VER-{{replace '[.]' '-' currentValue}}",
+      versioningTemplate: "regex:^VER-(?<major>\\d+)-(?<minor>\\d+)-(?<patch>\\d+)$",
+      autoReplaceStringTemplate: "export FREETYPE_VERSION={{replace '-' '.' (replace '^VER-' '' newValue)}}",
+    },
+    {
+      customType: "regex",
+      managerFilePatterns: ["/^common/versions\\.sh$/"],
+      matchStrings: ["export EXPAT_VERSION=(?<currentValue>[0-9.]+)"],
+      depNameTemplate: "libexpat/libexpat",
+      datasourceTemplate: "github-tags",
+      currentValueTemplate: "R_{{replace '[.]' '_' currentValue}}",
+      versioningTemplate: "regex:^R_(?<major>\\d+)_(?<minor>\\d+)_(?<patch>\\d+)$",
+      autoReplaceStringTemplate: "export EXPAT_VERSION={{replace '_' '.' (replace '^R_' '' newValue)}}",
+    },
+    {
+      customType: "regex",
+      managerFilePatterns: ["/^common/release-boost\\.sh$/"],
+      matchStrings: ["export VERSION=(?<currentValue>\\d+)"],
+      depNameTemplate: "boostorg/boost",
+      datasourceTemplate: "github-tags",
+      extractVersionTemplate: "^boost-1\\.(?<version>\\d+)\\.0$",
+      versioningTemplate: "regex:^(?<minor>\\d+)$",
+    },
+    {
+      customType: "regex",
+      managerFilePatterns: ["/^MSYS/dxc\\.sh$/"],
+      matchStrings: ['DXC_RELEASE="(?<currentValue>v[0-9.]+)"'],
+      depNameTemplate: "microsoft/DirectXShaderCompiler",
+      datasourceTemplate: "github-releases",
+      versioningTemplate: "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(?:\\.(?<build>\\d+))?$",
+    },
+  ],
+  customDatasources: {
+    lame: {
+      defaultRegistryUrlTemplate: "https://sourceforge.net/projects/lame/files/lame/",
+      format: "html",
+    },
+  },
+  packageRules: [
+    // Strip a prefix only if the recipe adds it back when fetching.
+    { matchPackageNames: ["libsdl-org/SDL"], extractVersion: "^release-(?<version>2\\..+)$" },
+    { matchPackageNames: ["FFmpeg/FFmpeg"], extractVersion: "^n(?<version>.+)$" },
+    { matchPackageNames: ["FFTW/fftw3"], extractVersion: "^fftw-(?<version>.+)$" },
+    { matchPackageNames: ["openssl/openssl"], extractVersion: "^openssl-(?<version>.+)$" },
+    { matchPackageNames: ["Kitware/CMake", "ninja-build/ninja", "python/cpython"], extractVersion: "^v(?<version>.+)$" },
+    { matchPackageNames: ["lame"], extractVersion: "^/projects/lame/files/lame/(?<version>[0-9.]+)/$" },
+    {
+      matchDepNames: ["bzip2"],
+      versioning: "regex:^bzip2-(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$",
+    },
+    {
+      matchPackageNames: ["llvm/llvm-project"],
+      versioning: "regex:^llvmorg-(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$",
+    },
+    {
+      matchPackageNames: ["mstorsjo/llvm-mingw"],
+      versioning: "regex:^(?<major>\\d{4})(?<minor>\\d{2})(?<patch>\\d{2})$",
+    },
+    {
+      matchPackageNames: ["KhronosGroup/Vulkan-Headers", "KhronosGroup/glslang"],
+      versioning: "regex:^vulkan-sdk-(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)\\.(?<build>\\d+)$",
+      groupName: "Vulkan SDK",
+      minimumGroupSize: 2,
+    },
+    {
+      matchDepNames: ["qt/qt5", "qt/qtbase", "qt/qtshadertools"],
+      groupName: "Qt 6.12",
+      prBodyNotes: ["Check the Gerrit picks, local patches and Qt's recommended Emscripten version before merging."],
+    },
+    // Linux build image: Python 3.9 cannot run Meson >= 1.12.
+    {
+      matchDepNames: ["meson-fontconfig", "meson-gpu"],
+      allowedVersions: "/^1\\.11\\./",
+      groupName: "Meson for fontconfig and libplacebo",
+    },
+    { matchDepNames: ["meson-legacy"], allowedVersions: "/^0\\.61\\./" },
+    { matchPackageNames: ["python/cpython"], allowedVersions: "/^3\\.13\\./" },
+    {
+      matchPackageNames: ["boostorg/boost"],
+      dependencyDashboardApproval: true,
+      prBodyNotes: ["Update SHA256 in common/release-boost.sh from the matching archives.boost.io tar.bz2.json before packaging."],
+    },
+    {
+      matchPackageNames: ["microsoft/DirectXShaderCompiler"],
+      dependencyDashboardApproval: true,
+      prBodyNotes: ["Update DXC_ZIP to the Windows asset for this tag and verify DXIL validator compatibility before merging."],
+    },
+  ],
+}
