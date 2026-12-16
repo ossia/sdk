@@ -35,10 +35,10 @@ ProRes from 50fps to 169fps (Windows, RTX 3090, Vulkan), with
 byte-identical rendered output.
 ---
 diff --git a/src/gui/rhi/qrhivulkan.cpp b/src/gui/rhi/qrhivulkan.cpp
-index a230eabf4aa..2ec1293e471 100644
+index 11f643464b5..d56c9419ae9 100644
 --- a/src/gui/rhi/qrhivulkan.cpp
 +++ b/src/gui/rhi/qrhivulkan.cpp
-@@ -2734,6 +2734,7 @@ double QRhiVulkan::elapsedSecondsFromTimestamp(quint64 timestamp[2], bool *ok)
+@@ -2769,6 +2769,7 @@ double QRhiVulkan::elapsedSecondsFromTimestamp(quint64 timestamp[2], bool *ok)
  
  QRhi::FrameOpResult QRhiVulkan::beginFrame(QRhiSwapChain *swapChain, QRhi::BeginFrameFlags)
  {
@@ -46,7 +46,7 @@ index a230eabf4aa..2ec1293e471 100644
      QVkSwapChain *swapChainD = QRHI_RES(QVkSwapChain, swapChain);
      const int frameResIndex = swapChainD->bufferCount > 1 ? currentFrameSlot : 0;
      QVkSwapChain::FrameResources &frame(swapChainD->frameRes[frameResIndex]);
-@@ -3109,6 +3110,7 @@ QRhi::FrameOpResult QRhiVulkan::waitCommandCompletion(int frameSlot)
+@@ -3148,6 +3149,7 @@ QRhi::FrameOpResult QRhiVulkan::waitCommandCompletion(int frameSlot)
  
  QRhi::FrameOpResult QRhiVulkan::beginOffscreenFrame(QRhiCommandBuffer **cb, QRhi::BeginFrameFlags)
  {
@@ -54,9 +54,9 @@ index a230eabf4aa..2ec1293e471 100644
      QRhi::FrameOpResult waitResult = waitCommandCompletion(currentFrameSlot);
      if (waitResult != QRhi::FrameOpSuccess)
          return waitResult;
-@@ -4690,31 +4692,57 @@ void QRhiVulkan::enqueueResourceUpdates(QVkCommandBuffer *cbD, QRhiResourceUpdat
-                 }
-             }
+@@ -4731,31 +4733,57 @@ void QRhiVulkan::enqueueResourceUpdates(QVkCommandBuffer *cbD, QRhiResourceUpdat
+             for (const auto &subres : u.subresDesc)
+                 stagingSize += subresUploadByteSize(subres.desc);
  
 -            Q_ASSERT(!utexD->stagingBuffers[currentFrameSlot]);
 -            VkBufferCreateInfo bufferInfo = {};
@@ -129,7 +129,7 @@ index a230eabf4aa..2ec1293e471 100644
              if (err != VK_SUCCESS) {
                  qWarning("Failed to map image data: %d", err);
                  vmaDestroyBuffer(toVmaAllocator(allocator), utexD->stagingBuffers[currentFrameSlot], a);
-@@ -4751,15 +4779,9 @@ void QRhiVulkan::enqueueResourceUpdates(QVkCommandBuffer *cbD, QRhiResourceUpdat
+@@ -4783,15 +4811,9 @@ void QRhiVulkan::enqueueResourceUpdates(QVkCommandBuffer *cbD, QRhiResourceUpdat
                  cbD->pools.bufferImageCopy.append(copyInfos.constData(), copyInfos.size());
              }
  
@@ -149,10 +149,10 @@ index a230eabf4aa..2ec1293e471 100644
              // Similarly to buffers, transitioning away from DST is done later,
              // when a renderpass using the texture is encountered.
 diff --git a/src/gui/rhi/qrhivulkan_p.h b/src/gui/rhi/qrhivulkan_p.h
-index 7ec02adfdaa..9c853786800 100644
+index 38180bcd3f4..8c789210ab6 100644
 --- a/src/gui/rhi/qrhivulkan_p.h
 +++ b/src/gui/rhi/qrhivulkan_p.h
-@@ -117,6 +117,9 @@ struct QVkTexture : public QRhiTexture
+@@ -119,6 +119,9 @@ struct QVkTexture : public QRhiTexture
      QVkAlloc imageAlloc = nullptr;
      VkBuffer stagingBuffers[QVK_FRAMES_IN_FLIGHT];
      QVkAlloc stagingAllocations[QVK_FRAMES_IN_FLIGHT];
@@ -162,7 +162,7 @@ index 7ec02adfdaa..9c853786800 100644
      VkImageView perLevelImageViews[QRhi::MAX_MIP_LEVELS];
      bool owns = true;
      struct UsageState {
-@@ -1110,6 +1113,12 @@ public:
+@@ -1117,6 +1120,12 @@ public:
          int timestampQueryIndex[QVK_FRAMES_IN_FLIGHT];
      } ofr;
  

@@ -52,10 +52,10 @@ validation enabled): SYNC-HAZARD-READ-AFTER-WRITE 707 -> 0, with no
 change to any other validation message and no test-result change.
 ---
 diff --git a/src/gui/rhi/qrhi.cpp b/src/gui/rhi/qrhi.cpp
-index 69367623c9a..e5075d08839 100644
+index 6670f6c6b1c..22e1d0a6a9e 100644
 --- a/src/gui/rhi/qrhi.cpp
 +++ b/src/gui/rhi/qrhi.cpp
-@@ -12242,13 +12242,7 @@ void QRhiPassResourceTracker::reset()
+@@ -12426,13 +12426,7 @@ void QRhiPassResourceTracker::reset()
      m_textures.clear();
  }
  
@@ -70,7 +70,7 @@ index 69367623c9a..e5075d08839 100644
                                               const UsageState &state)
  {
      auto it = m_buffers.find(buf);
-@@ -12261,7 +12255,7 @@ void QRhiPassResourceTracker::registerBuffer(QRhiBuffer *buf, int slot, BufferAc
+@@ -12445,7 +12439,7 @@ void QRhiPassResourceTracker::registerBuffer(QRhiBuffer *buf, int slot, BufferAc
              return;
          }
          if (b.stage != *stage) {
@@ -79,8 +79,8 @@ index 69367623c9a..e5075d08839 100644
              *stage = b.stage;
          }
          return;
-@@ -12275,12 +12269,6 @@ void QRhiPassResourceTracker::registerBuffer(QRhiBuffer *buf, int slot, BufferAc
-     m_buffers.insert(buf, b);
+@@ -12459,12 +12453,6 @@ void QRhiPassResourceTracker::registerBuffer(QRhiBuffer *buf, int slot, BufferAc
+     m_buffers.append(buf, b);
  }
  
 -static inline QRhiPassResourceTracker::TextureStage earlierStage(QRhiPassResourceTracker::TextureStage a,
@@ -92,7 +92,7 @@ index 69367623c9a..e5075d08839 100644
  static inline bool isImageLoadStore(QRhiPassResourceTracker::TextureAccess access)
  {
      return access == QRhiPassResourceTracker::TexStorageLoad
-@@ -12288,7 +12276,7 @@ static inline bool isImageLoadStore(QRhiPassResourceTracker::TextureAccess acces
+@@ -12472,7 +12460,7 @@ static inline bool isImageLoadStore(QRhiPassResourceTracker::TextureAccess acces
              || access == QRhiPassResourceTracker::TexStorageLoadStore;
  }
  
@@ -101,7 +101,7 @@ index 69367623c9a..e5075d08839 100644
                                                const UsageState &state)
  {
      auto it = m_textures.find(tex);
-@@ -12309,7 +12297,7 @@ void QRhiPassResourceTracker::registerTexture(QRhiTexture *tex, TextureAccess *a
+@@ -12493,7 +12481,7 @@ void QRhiPassResourceTracker::registerTexture(QRhiTexture *tex, TextureAccess *a
              }
          }
          if (t.stage != *stage) {
@@ -110,8 +110,8 @@ index 69367623c9a..e5075d08839 100644
              *stage = t.stage;
          }
          return;
-@@ -12322,42 +12310,55 @@ void QRhiPassResourceTracker::registerTexture(QRhiTexture *tex, TextureAccess *a
-     m_textures.insert(tex, t);
+@@ -12506,42 +12494,55 @@ void QRhiPassResourceTracker::registerTexture(QRhiTexture *tex, TextureAccess *a
+     m_textures.append(tex, t);
  }
  
 -QRhiPassResourceTracker::BufferStage QRhiPassResourceTracker::toPassTrackerBufferStage(QRhiShaderResourceBinding::StageFlags stages)
@@ -185,10 +185,10 @@ index 69367623c9a..e5075d08839 100644
  
  QSize QRhiImplementation::clampedSubResourceUploadSize(QSize size, QPoint dstPos, int level, QSize textureSizeAtLevelZero, bool warn)
 diff --git a/src/gui/rhi/qrhi_p.h b/src/gui/rhi/qrhi_p.h
-index 9bd87d144d6..4429e2c64e4 100644
+index 5ae5ada05cb..08f381b9de9 100644
 --- a/src/gui/rhi/qrhi_p.h
 +++ b/src/gui/rhi/qrhi_p.h
-@@ -696,15 +696,16 @@ public:
+@@ -825,15 +825,16 @@ public:
      };
  
      enum BufferStage {
@@ -213,7 +213,7 @@ index 9bd87d144d6..4429e2c64e4 100644
  
      enum BufferAccess {
          BufIndirectDraw,
-@@ -716,19 +717,20 @@ public:
+@@ -845,19 +846,20 @@ public:
          BufStorageLoadStore
      };
  
@@ -243,7 +243,7 @@ index 9bd87d144d6..4429e2c64e4 100644
  
      enum TextureAccess {
          TexSample,
-@@ -740,13 +742,13 @@ public:
+@@ -870,13 +872,13 @@ public:
          TexShadingRate
      };
  
@@ -259,7 +259,7 @@ index 9bd87d144d6..4429e2c64e4 100644
          UsageState stateAtPassBegin;
      };
  
-@@ -754,20 +756,23 @@ public:
+@@ -884,20 +886,23 @@ public:
  
      struct Texture {
          TextureAccess access;
@@ -268,7 +268,7 @@ index 9bd87d144d6..4429e2c64e4 100644
          UsageState stateAtPassBegin;
      };
  
-     const QVarLengthFlatMap<QRhiTexture *, Texture, 12> &textures() const { return m_textures; }
+     const QRhiPassResourceMap<QRhiTexture *, Texture, 12> &textures() const { return m_textures; }
  
 -    static BufferStage toPassTrackerBufferStage(QRhiShaderResourceBinding::StageFlags stages);
 -    static TextureStage toPassTrackerTextureStage(QRhiShaderResourceBinding::StageFlags stages);
@@ -276,8 +276,8 @@ index 9bd87d144d6..4429e2c64e4 100644
 +    static TextureStages toPassTrackerTextureStages(QRhiShaderResourceBinding::StageFlags stages);
  
  private:
-     QVarLengthFlatMap<QRhiBuffer *, Buffer, 12> m_buffers;
-     QVarLengthFlatMap<QRhiTexture *, Texture, 12> m_textures;
+     QRhiPassResourceMap<QRhiBuffer *, Buffer, 12> m_buffers;
+     QRhiPassResourceMap<QRhiTexture *, Texture, 12> m_textures;
  };
  
 +Q_DECLARE_OPERATORS_FOR_FLAGS(QRhiPassResourceTracker::BufferStages)
@@ -287,10 +287,10 @@ index 9bd87d144d6..4429e2c64e4 100644
  Q_DECLARE_TYPEINFO(QRhiPassResourceTracker::Texture, Q_RELOCATABLE_TYPE);
  
 diff --git a/src/gui/rhi/qrhigles2.cpp b/src/gui/rhi/qrhigles2.cpp
-index e06b41ac9fb..720225c9f67 100644
+index e8e5b74bc15..d7d32c2ecb8 100644
 --- a/src/gui/rhi/qrhigles2.cpp
 +++ b/src/gui/rhi/qrhigles2.cpp
-@@ -2102,7 +2102,7 @@ void QRhiGles2::setShaderResources(QRhiCommandBuffer *cb, QRhiShaderResourceBind
+@@ -2228,7 +2228,7 @@ void QRhiGles2::setShaderResources(QRhiCommandBuffer *cb, QRhiShaderResourceBind
                      trackedRegisterTexture(&passResTracker,
                                             texD,
                                             QRhiPassResourceTracker::TexSample,
@@ -299,25 +299,25 @@ index e06b41ac9fb..720225c9f67 100644
                  }
                  break;
              case QRhiShaderResourceBinding::ImageLoad:
-@@ -2119,7 +2119,7 @@ void QRhiGles2::setShaderResources(QRhiCommandBuffer *cb, QRhiShaderResourceBind
-                 else
-                     access = QRhiPassResourceTracker::TexStorageLoadStore;
+@@ -2252,7 +2252,7 @@ void QRhiGles2::setShaderResources(QRhiCommandBuffer *cb, QRhiShaderResourceBind
+                     }
+                 }
                  trackedRegisterTexture(&passResTracker, texD, access,
 -                                       QRhiPassResourceTracker::toPassTrackerTextureStage(b->stage));
 +                                       QRhiPassResourceTracker::toPassTrackerTextureStages(b->stage));
              }
                  break;
              case QRhiShaderResourceBinding::BufferLoad:
-@@ -2136,7 +2136,7 @@ void QRhiGles2::setShaderResources(QRhiCommandBuffer *cb, QRhiShaderResourceBind
-                 else
-                     access = QRhiPassResourceTracker::BufStorageLoadStore;
+@@ -2276,7 +2276,7 @@ void QRhiGles2::setShaderResources(QRhiCommandBuffer *cb, QRhiShaderResourceBind
+                     }
+                 }
                  trackedRegisterBuffer(&passResTracker, bufD, access,
 -                                      QRhiPassResourceTracker::toPassTrackerBufferStage(b->stage));
 +                                      QRhiPassResourceTracker::toPassTrackerBufferStages(b->stage));
              }
                  break;
              default:
-@@ -3427,7 +3427,7 @@ static inline QRhiPassResourceTracker::UsageState toPassTrackerUsageState(const
+@@ -3572,7 +3572,7 @@ static inline QRhiPassResourceTracker::UsageState toPassTrackerUsageState(const
  void QRhiGles2::trackedRegisterBuffer(QRhiPassResourceTracker *passResTracker,
                                        QGles2Buffer *bufD,
                                        QRhiPassResourceTracker::BufferAccess access,
@@ -326,7 +326,7 @@ index e06b41ac9fb..720225c9f67 100644
  {
      QGles2Buffer::UsageState &u(bufD->usageState);
      passResTracker->registerBuffer(bufD, 0, &access, &stage, toPassTrackerUsageState(u));
-@@ -3437,7 +3437,7 @@ void QRhiGles2::trackedRegisterBuffer(QRhiPassResourceTracker *passResTracker,
+@@ -3582,7 +3582,7 @@ void QRhiGles2::trackedRegisterBuffer(QRhiPassResourceTracker *passResTracker,
  void QRhiGles2::trackedRegisterTexture(QRhiPassResourceTracker *passResTracker,
                                         QGles2Texture *texD,
                                         QRhiPassResourceTracker::TextureAccess access,
@@ -336,10 +336,10 @@ index e06b41ac9fb..720225c9f67 100644
      QGles2Texture::UsageState &u(texD->usageState);
      passResTracker->registerTexture(texD, &access, &stage, toPassTrackerUsageState(u));
 diff --git a/src/gui/rhi/qrhigles2_p.h b/src/gui/rhi/qrhigles2_p.h
-index 9121a348c32..75f37772b5f 100644
+index 4727cc7fb10..1d5945e7485 100644
 --- a/src/gui/rhi/qrhigles2_p.h
 +++ b/src/gui/rhi/qrhigles2_p.h
-@@ -954,11 +954,11 @@ public:
+@@ -964,11 +964,11 @@ public:
      void trackedRegisterBuffer(QRhiPassResourceTracker *passResTracker,
                                 QGles2Buffer *bufD,
                                 QRhiPassResourceTracker::BufferAccess access,
@@ -354,10 +354,10 @@ index 9121a348c32..75f37772b5f 100644
      void executeCommandBuffer(QRhiCommandBuffer *cb);
      void executeBindGraphicsPipeline(QGles2CommandBuffer *cbD, QGles2GraphicsPipeline *psD);
 diff --git a/src/gui/rhi/qrhivulkan.cpp b/src/gui/rhi/qrhivulkan.cpp
-index 0b31306b824..8f6b498bce8 100644
+index 795b056f5f5..11f643464b5 100644
 --- a/src/gui/rhi/qrhivulkan.cpp
 +++ b/src/gui/rhi/qrhivulkan.cpp
-@@ -5483,30 +5483,30 @@ static inline VkAccessFlags toVkAccess(QRhiPassResourceTracker::BufferAccess acc
+@@ -5537,30 +5537,30 @@ static inline VkAccessFlags toVkAccess(QRhiPassResourceTracker::BufferAccess acc
      return 0;
  }
  
@@ -411,7 +411,7 @@ index 0b31306b824..8f6b498bce8 100644
  }
  
  static inline QVkBuffer::UsageState toVkBufferUsageState(QRhiPassResourceTracker::UsageState usage)
-@@ -5567,30 +5567,30 @@ static inline VkAccessFlags toVkAccess(QRhiPassResourceTracker::TextureAccess ac
+@@ -5626,30 +5626,30 @@ static inline VkAccessFlags toVkAccess(QRhiPassResourceTracker::TextureAccess ac
      return 0;
  }
  
@@ -465,7 +465,7 @@ index 0b31306b824..8f6b498bce8 100644
  }
  
  static inline QVkTexture::UsageState toVkTextureUsageState(QRhiPassResourceTracker::UsageState usage)
-@@ -5606,7 +5606,7 @@ void QRhiVulkan::trackedRegisterBuffer(QRhiPassResourceTracker *passResTracker,
+@@ -5665,7 +5665,7 @@ void QRhiVulkan::trackedRegisterBuffer(QRhiPassResourceTracker *passResTracker,
                                         QVkBuffer *bufD,
                                         int slot,
                                         QRhiPassResourceTracker::BufferAccess access,
@@ -474,7 +474,7 @@ index 0b31306b824..8f6b498bce8 100644
  {
      QVkBuffer::UsageState &u(bufD->usageState[slot]);
      const VkAccessFlags newAccess = toVkAccess(access);
-@@ -5623,7 +5623,7 @@ void QRhiVulkan::trackedRegisterBuffer(QRhiPassResourceTracker *passResTracker,
+@@ -5682,7 +5682,7 @@ void QRhiVulkan::trackedRegisterBuffer(QRhiPassResourceTracker *passResTracker,
  void QRhiVulkan::trackedRegisterTexture(QRhiPassResourceTracker *passResTracker,
                                          QVkTexture *texD,
                                          QRhiPassResourceTracker::TextureAccess access,
@@ -483,7 +483,7 @@ index 0b31306b824..8f6b498bce8 100644
  {
      QVkTexture::UsageState &u(texD->usageState);
      const VkAccessFlags newAccess = toVkAccess(access);
-@@ -6243,7 +6243,7 @@ void QRhiVulkan::setShaderResources(QRhiCommandBuffer *cb, QRhiShaderResourceBin
+@@ -6316,7 +6316,7 @@ void QRhiVulkan::setShaderResources(QRhiCommandBuffer *cb, QRhiShaderResourceBin
              bufD->lastActiveFrameSlot = currentFrameSlot;
              trackedRegisterBuffer(&passResTracker, bufD, bufD->m_type == QRhiBuffer::Dynamic ? currentFrameSlot : 0,
                                    QRhiPassResourceTracker::BufUniformRead,
@@ -492,7 +492,7 @@ index 0b31306b824..8f6b498bce8 100644
  
              // Check both the "local" id (the generation counter) and the
              // global id. The latter is relevant when a newly allocated
-@@ -6278,7 +6278,7 @@ void QRhiVulkan::setShaderResources(QRhiCommandBuffer *cb, QRhiShaderResourceBin
+@@ -6351,7 +6351,7 @@ void QRhiVulkan::setShaderResources(QRhiCommandBuffer *cb, QRhiShaderResourceBin
                      texD->lastActiveFrameSlot = currentFrameSlot;
                      trackedRegisterTexture(&passResTracker, texD,
                                             QRhiPassResourceTracker::TexSample,
@@ -501,7 +501,7 @@ index 0b31306b824..8f6b498bce8 100644
                  }
                  if (samplerD)
                      samplerD->lastActiveFrameSlot = currentFrameSlot;
-@@ -6316,7 +6316,7 @@ void QRhiVulkan::setShaderResources(QRhiCommandBuffer *cb, QRhiShaderResourceBin
+@@ -6389,7 +6389,7 @@ void QRhiVulkan::setShaderResources(QRhiCommandBuffer *cb, QRhiShaderResourceBin
              else
                  access = QRhiPassResourceTracker::TexStorageLoadStore;
  
@@ -510,7 +510,7 @@ index 0b31306b824..8f6b498bce8 100644
              const auto prevAccess = passResTracker.textures().find(texD);
              if (prevAccess != passResTracker.textures().end()) {
                  const QRhiPassResourceTracker::Texture &tex = prevAccess->second;
-@@ -6359,7 +6359,7 @@ void QRhiVulkan::setShaderResources(QRhiCommandBuffer *cb, QRhiShaderResourceBin
+@@ -6432,7 +6432,7 @@ void QRhiVulkan::setShaderResources(QRhiCommandBuffer *cb, QRhiShaderResourceBin
              else
                  access = QRhiPassResourceTracker::BufStorageLoadStore;
  
@@ -520,10 +520,10 @@ index 0b31306b824..8f6b498bce8 100644
              if (prevAccess != passResTracker.buffers().end()) {
                  const QRhiPassResourceTracker::Buffer &buf = prevAccess->second;
 diff --git a/src/gui/rhi/qrhivulkan_p.h b/src/gui/rhi/qrhivulkan_p.h
-index 7ec02adfdaa..838aa3465ad 100644
+index f46b770c36d..38180bcd3f4 100644
 --- a/src/gui/rhi/qrhivulkan_p.h
 +++ b/src/gui/rhi/qrhivulkan_p.h
-@@ -934,11 +934,11 @@ public:
+@@ -940,11 +940,11 @@ public:
                                 QVkBuffer *bufD,
                                 int slot,
                                 QRhiPassResourceTracker::BufferAccess access,

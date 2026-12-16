@@ -105,12 +105,12 @@ export OPENSSL_VERSION=4.1.0
 # and code.qt.io both allow fetching one directly into a shallow clone, which
 # is what clone-qt.sh and WASM/qt-deps.sh rely on.
 # To bump: take the current tip of https://github.com/qt/qt5 refs/heads/6.12.
-export QT_VERSION=da7ca1ee7595c003b638ecc9294e6c1e6890eae3
+export QT_VERSION=d9818c95ceb3ba4178ca390b3be44518d61ce91a
 # qtbase and qtshadertools are checked out at their own 6.12 branch tips on top
 # of that, ahead of the pointers the super-repo carries; see clone-qt.sh. Move
-# all three together: the qtbase RHI picks pair with the qtshadertools one.
-export QTBASE_VERSION=3700a2e52e9095f499d1a49fb18e1696f3a8d854
-export QTSHADERTOOLS_VERSION=edf9ef86d27734ed62dfe43711dd689263e0f5ba
+# all three together: the qtbase RHI picks pair with the qtshadertools patches.
+export QTBASE_VERSION=2596c62657d70ab7d0874623a57586414e7515a2
+export QTSHADERTOOLS_VERSION=193253e5990f070aaddf46ad8127be0292d7311e
 export CMAKE_VERSION_SHORT=4.3
 export CMAKE_VERSION=4.3.4
 export PYTHON_VERSION=3.13.14

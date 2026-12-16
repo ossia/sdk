@@ -22,11 +22,11 @@ stays, as the carrier of the binding, but its buffer, the one of the
 pipeline the SRB was first used with and possibly gone since, is no
 longer dereferenced.
 ---
- src/gui/rhi/qrhimetal.mm | 98 ++++++++++++++++++++++++++++++++++------
- 1 file changed, 85 insertions(+), 13 deletions(-)
+ src/gui/rhi/qrhimetal.mm | 99 ++++++++++++++++++++++++++++++++++------
+ 1 file changed, 86 insertions(+), 13 deletions(-)
 
 diff --git a/src/gui/rhi/qrhimetal.mm b/src/gui/rhi/qrhimetal.mm
-index 6b68b5657b8d..70355f744f66 100644
+index 78cd22f50e0..253c9ac5dd7 100644
 --- a/src/gui/rhi/qrhimetal.mm
 +++ b/src/gui/rhi/qrhimetal.mm
 @@ -294,6 +294,18 @@ struct QRhiMetalData
@@ -48,16 +48,17 @@ index 6b68b5657b8d..70355f744f66 100644
      static const int TEXBUF_ALIGN = 256; // probably not accurate
  
      QHash<QRhiShaderStage, QMetalShader> shaderCache;
-@@ -383,6 +395,8 @@ struct QMetalCommandBufferData
-     QRhiBatchedBindings<NSUInteger> currentVertexInputOffsets;
-     id<MTLDepthStencilState> currentDepthStencilState;
+@@ -385,6 +397,9 @@ struct QMetalCommandBufferData
      QMetalShaderResourceBindingsData currentShaderResourceBindingState;
+     QVarLengthArray<QByteArray, 4> openDebugGroups;
+
 +    // The buffer size buffer region per stage for the setShaderResources() in progress.
 +    std::pair<id<MTLBuffer>, quint32> currentBufferSizeData[QRhiMetal::SUPPORTED_STAGES];
++
      // Intended final store actions for the attachments whose store action is
      // deferred. MTLStoreActionUnknown for depth and stencil means not deferred.
      // See beginPass().
-@@ -722,6 +736,14 @@ void QRhiMetal::destroy()
+@@ -724,6 +739,14 @@ void QRhiMetal::destroy()
      [d->icbArgumentBuffer release];
      d->icbArgumentBuffer = nil;
  
@@ -72,7 +73,7 @@ index 6b68b5657b8d..70355f744f66 100644
      [d->icbRangeBuffer release];
      d->icbRangeBuffer = nil;
  
-@@ -1472,6 +1494,17 @@ void QRhiMetal::enqueueShaderResourceBindings(QMetalShaderResourceBindings *srbD
+@@ -1474,6 +1497,17 @@ void QRhiMetal::enqueueShaderResourceBindings(QMetalShaderResourceBindings *srbD
          case QRhiShaderResourceBinding::BufferStore:
          case QRhiShaderResourceBinding::BufferLoadStore:
          {
@@ -90,7 +91,7 @@ index 6b68b5657b8d..70355f744f66 100644
              QMetalBuffer *bufD = QRHI_RES(QMetalBuffer, b->u.sbuf.buf);
              id<MTLBuffer> mtlbuf = bufD->d->buf[0];
              quint32 offset = b->u.sbuf.offset;
-@@ -1690,6 +1723,11 @@ void QRhiMetal::setShaderResources(QRhiCommandBuffer *cb, QRhiShaderResourceBind
+@@ -1701,6 +1735,11 @@ void QRhiMetal::setShaderResources(QRhiCommandBuffer *cb, QRhiShaderResourceBind
      // do buffer writes, figure out if we need to rebind, and mark as in-use
      for (int i = 0, ie = srbD->sortedBindings.count(); i != ie; ++i) {
          const QRhiShaderResourceBinding::Data *b = shaderResourceBindingData(srbD->sortedBindings.at(i));
@@ -102,7 +103,7 @@ index 6b68b5657b8d..70355f744f66 100644
          QMetalShaderResourceBindings::BoundResourceData &bd(srbD->boundResourceData[i]);
          switch (b->type) {
          case QRhiShaderResourceBinding::UniformBuffer:
-@@ -1844,13 +1882,20 @@ void QRhiMetal::setShaderResources(QRhiCommandBuffer *cb, QRhiShaderResourceBind
+@@ -1855,13 +1894,20 @@ void QRhiMetal::setShaderResources(QRhiCommandBuffer *cb, QRhiShaderResourceBind
                  shaders.append({&gfxPsD->d->fs, QRhiShaderResourceBinding::StageFlag::FragmentStage});
          }
  
@@ -125,7 +126,7 @@ index 6b68b5657b8d..70355f744f66 100644
  
                  int maxNativeBinding = 0;
                  for (const QShaderDescription::StorageBlock &block : shader.first->desc.storageBlocks())
-@@ -1858,8 +1903,8 @@ void QRhiMetal::setShaderResources(QRhiCommandBuffer *cb, QRhiShaderResourceBind
+@@ -1869,8 +1915,8 @@ void QRhiMetal::setShaderResources(QRhiCommandBuffer *cb, QRhiShaderResourceBind
  
                  const int size = (maxNativeBinding + 1) * sizeof(int);
  
@@ -136,7 +137,7 @@ index 6b68b5657b8d..70355f744f66 100644
  
                  QMetalShaderResourceBindings::BoundResourceData bd;
                  bd.sbuf.id = bufD->m_id;
-@@ -1885,18 +1930,20 @@ void QRhiMetal::setShaderResources(QRhiCommandBuffer *cb, QRhiShaderResourceBind
+@@ -1896,18 +1942,20 @@ void QRhiMetal::setShaderResources(QRhiCommandBuffer *cb, QRhiShaderResourceBind
                  bufferSizeBufferData[index] = sizes[block.binding];
              }
  
@@ -166,7 +167,7 @@ index 6b68b5657b8d..70355f744f66 100644
      }
  
      // make sure the resources for the correct slot get bound
-@@ -2990,6 +3037,8 @@ QRhi::FrameOpResult QRhiMetal::beginFrame(QRhiSwapChain *swapChain, QRhi::BeginF
+@@ -3041,6 +3089,8 @@ QRhi::FrameOpResult QRhiMetal::beginFrame(QRhiSwapChain *swapChain, QRhi::BeginF
          swapChainD->ds->lastActiveFrameSlot = currentFrameSlot;
  
      executeDeferredReleases();
@@ -175,7 +176,7 @@ index 6b68b5657b8d..70355f744f66 100644
      swapChainD->cbWrapper.resetState(swapChainD->d->lastGpuTime[currentFrameSlot]);
      swapChainD->d->lastGpuTime[currentFrameSlot] = 0;
      finishActiveReadbacks();
-@@ -3112,6 +3161,8 @@ QRhi::FrameOpResult QRhiMetal::beginOffscreenFrame(QRhiCommandBuffer **cb, QRhi:
+@@ -3163,6 +3213,8 @@ QRhi::FrameOpResult QRhiMetal::beginOffscreenFrame(QRhiCommandBuffer **cb, QRhi:
      d->ofr.cbWrapper.d->cb = d->newCommandBuffer();
  
      executeDeferredReleases();
@@ -184,7 +185,7 @@ index 6b68b5657b8d..70355f744f66 100644
      d->ofr.cbWrapper.resetState(d->ofr.lastGpuTime);
      d->ofr.lastGpuTime = 0;
      finishActiveReadbacks();
-@@ -3597,6 +3648,27 @@ void QRhiMetal::executeBufferHostWritesForCurrentFrame(QMetalBuffer *bufD)
+@@ -3640,6 +3692,27 @@ void QRhiMetal::executeBufferHostWritesForCurrentFrame(QMetalBuffer *bufD)
      executeBufferHostWritesForSlot(bufD, bufD->d->slotted ? currentFrameSlot : 0);
  }
  

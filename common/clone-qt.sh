@@ -150,14 +150,10 @@ git init -q qt
 
   (
     cd qtshadertools
-    git config user.email "you@example.com"
-    git config user.name "Your Name"
 
     # Keep shader tools at its own 6.12 head, in lockstep with qtbase.
     git fetch $SDK_FETCH_DEPTH origin "$QTSHADERTOOLS_VERSION"
     git checkout -q FETCH_HEAD
-
-    qt_apply_picks qtshadertools
 
     qt_apply_local qtshadertools
   )

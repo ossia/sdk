@@ -1,0 +1,530 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Laszlo Agocs <laszlo.agocs@qt.io>
+Date: Tue, 25 Aug 2026 14:48:32 +0200
+Subject: [PATCH] Add MSL argument buffer support
+
+A Metal render pipeline state that declares
+supportIndirectCommandBuffers cannot have a texture bound directly to
+its vertex or fragment function, which makes indirect draw calls
+sourcing the draw count from a buffer unavailable for any shader that
+samples a texture.
+
+Add --msl-argument-buffers (MSLARGUMENTBUFFERS for qt_add_shaders),
+which generates a second set of Metal shaders, under the new
+QShader::ArgumentBufferShader variant, where the images and samplers are
+accessed through an argument buffer.
+
+Only the images and samplers move: they are given a descriptor set of
+their own, that set becomes the argument buffer, and every other set is
+marked discrete, so uniform and storage buffers stay bound individually
+and dynamic offsets keep working. The argument buffer is pinned to
+buffer index 0 because SPIRV-Cross starts the automatic buffer bindings
+right after it, and the index is reported via nativeShaderInfo so the
+backend can find it. The texture and sampler entries of the native
+resource binding map then name ids within the argument buffer rather
+than indices in the argument tables; the map itself is unchanged in
+shape, because only the descriptor set decoration is rewritten, never
+the binding.
+
+Argument buffers need MSL 2.0, and are a no-op for a shader with no
+images or samplers, so the variant is skipped in both cases: such a
+shader can be used with indirect command buffers as-is.
+
+Change-Id: I07cd184de0082719fb9c802a87d51a956a356fc7
+---
+ .../doc/src/cmake/qt_add_shaders.qdoc         | 12 +++
+ .../doc/src/qtshadertools-qsb.qdoc            | 27 +++++++
+ src/shadertools/qshaderbaker.cpp              | 15 ++++
+ src/shadertools/qspirvshader.cpp              | 48 +++++++++++
+ src/shadertools/qspirvshader_p.h              |  3 +-
+ tests/auto/buildtimeqsb/CMakeLists.txt        | 12 +++
+ tests/auto/buildtimeqsb/tst_buildtimeqsb.cpp  | 22 +++++
+ tests/auto/qshaderbaker/tst_qshaderbaker.cpp  | 80 +++++++++++++++++++
+ tools/qsb/Qt6ShaderToolsMacros.cmake          | 13 ++-
+ tools/qsb/qsb.cpp                             | 30 ++++++-
+ 10 files changed, 257 insertions(+), 5 deletions(-)
+
+diff --git a/src/shadertools/doc/src/cmake/qt_add_shaders.qdoc b/src/shadertools/doc/src/cmake/qt_add_shaders.qdoc
+index cb9173ba..eb8c4b04 100644
+--- a/src/shadertools/doc/src/cmake/qt_add_shaders.qdoc
++++ b/src/shadertools/doc/src/cmake/qt_add_shaders.qdoc
+@@ -33,6 +33,7 @@ qt_add_shaders(<target> <resource_name>
+                [TESSELLATION_MODE <mode>]
+                [VIEW_COUNT <count>]
+                [MULTIVIEW]
++               [MSLARGUMENTBUFFERS]
+                [PRECOMPILE]
+                [OPTIMIZED]
+                [DEBUGINFO]
+@@ -222,6 +223,17 @@ same applies to GLSL ES with \c{300 es}. For example, \c GLSL set to
+ GLSL \c{330,300es,310es,320es}.
+ \cmakeoptionsince 6.8
+
++\li \c MSLARGUMENTBUFFERS — Generates, in addition to the normal Metal
++shaders, a set where textures and samplers are accessed via a Metal argument
++buffer. Needed for shaders used with a QRhiGraphicsPipeline created with
++QRhiGraphicsPipeline::UsesIndirectDraws, because a Metal render pipeline that
++supports indirect command buffers cannot have textures bound directly to its
++functions. Argument buffers require Metal Shading Language 2.0 or newer, so
++when MSL is left at a 1.x version (the default is 1.2) the version requested
++from qsb is raised to 2.1. Nothing extra is generated for shaders without
++textures or samplers.
++\cmakeoptionsince 6.13
++
+ \endlist
+
+ \section1 External tool options
+diff --git a/src/shadertools/doc/src/qtshadertools-qsb.qdoc b/src/shadertools/doc/src/qtshadertools-qsb.qdoc
+index cfa4a7b5..c75ce690 100644
+--- a/src/shadertools/doc/src/qtshadertools-qsb.qdoc
++++ b/src/shadertools/doc/src/qtshadertools-qsb.qdoc
+@@ -34,6 +34,11 @@ Options:
+   --qt6                        Equivalent to --glsl "100 es,120,150" --hlsl 50
+                                --msl 12. This set is commonly used with shaders
+                                for Qt Quick materials and effects.
++  --msl-argument-buffers       Also generates MSL 2.0+ shaders that access
++                               textures and samplers via a Metal argument
++                               buffer. Needed for shaders used with indirect
++                               draw calls that source the draw count from a
++                               buffer.
+   --msltess                    Indicates that a vertex shader is going to be
+                                used in a pipeline with tessellation. Mandatory
+                                for vertex shaders planned to be used with
+@@ -587,6 +592,28 @@ Reflection info: {
+
+     \endlist
+
++    \section1 Argument Buffers
++
++    A Metal render pipeline that declares support for indirect command buffers
++    cannot have textures bound directly to its vertex or fragment function.
++    That makes indirect draw calls sourcing the draw count from a buffer
++    unavailable, on Metal, for any shader that samples a texture.
++
++    Passing \c{--msl-argument-buffers} generates, in addition to the normal
++    Metal shaders, a second set where the textures, samplers, and storage
++    images are accessed via a Metal argument buffer instead of being bound
++    individually. Uniform and storage buffers are unaffected and continue to be
++    bound individually. \c{qsb -d} lists these with a variant of
++    \c{ArgumentBuffer}.
++
++    This needs Metal Shading Language 2.0 or newer, so \c{--msl} must request
++    at least version 20. Nothing is generated for shaders that have no textures
++    or samplers to begin with: those work with indirect command buffers as-is.
++
++    The Qt Rendering Hardware Interface picks between the two automatically,
++    based on whether the graphics pipeline is created with
++    QRhiGraphicsPipeline::UsesIndirectDraws.
++
+     \section1 Multiview
+
+     Take the following vertex shader. It is written as Vulkan-compatible GLSL,
+diff --git a/src/shadertools/qshaderbaker.cpp b/src/shadertools/qshaderbaker.cpp
+index 963b4da9..2ffc2cbb 100644
+--- a/src/shadertools/qshaderbaker.cpp
++++ b/src/shadertools/qshaderbaker.cpp
+@@ -710,6 +710,19 @@ QShader QShaderBaker::bake()
+                     continue;
+                 }
+             }
++            if (v == QShader::ArgumentBufferShader) {
++                // MSL only, needs 2.0, and would be a no-op without textures or samplers
++                const QShaderDescription desc = bs.description();
++                if (req.first != QShader::MslShader
++                        || req.second.version() < 20
++                        || (desc.combinedImageSamplers().isEmpty()
++                            && desc.separateImages().isEmpty()
++                            && desc.separateSamplers().isEmpty()
++                            && desc.storageImages().isEmpty()))
++                {
++                    continue;
++                }
++            }
+
+             QSpirvShader *currentSpirvShader = nullptr;
+             if (d->perTargetEnabled) {
+@@ -814,6 +827,8 @@ QShader QShaderBaker::bake()
+                 QShader::NativeResourceBindingMap nativeBindings;
+                 QShader::NativeShaderInfo shaderInfo;
+                 QSpirvShader::MslFlags flags;
++                if (v == QShader::ArgumentBufferShader)
++                    flags |= QSpirvShader::MslFlag::ArgumentBuffers;
+                 if (d->stage == QShader::VertexStage) {
+                     switch (v) {
+                     case QShader::UInt16IndexedVertexAsComputeShader:
+diff --git a/src/shadertools/qspirvshader.cpp b/src/shadertools/qspirvshader.cpp
+index 6dba68dc..cb49b05d 100644
+--- a/src/shadertools/qspirvshader.cpp
++++ b/src/shadertools/qspirvshader.cpp
+@@ -958,6 +958,51 @@ QByteArray QSpirvShader::translateToMSL(int version,
+         spvc_compiler_options_set_uint(options, SPVC_COMPILER_OPTION_MSL_VIEW_MASK_BUFFER_INDEX, spvViewMaskBufferIndex);
+     }
+
++    // Move images and samplers into a set of their own, make that set the
++    // argument buffer, and keep everything else bound individually. Pinning the
++    // argument buffer to index 0 matters: SPIRV-Cross starts the automatic
++    // buffer bindings at the argument buffer's index + 1.
++    const uint spvArgumentBufferSet = 1;
++    const uint spvArgumentBufferIndex = 0;
++    bool hasArgumentBuffer = false;
++    if (flags.testFlag(MslFlag::ArgumentBuffers)) {
++        spvc_resources resources;
++        if (spvc_compiler_create_shader_resources(d->mslGen, &resources) == SPVC_SUCCESS) {
++            for (spvc_resource_type type : { SPVC_RESOURCE_TYPE_SAMPLED_IMAGE,
++                                             SPVC_RESOURCE_TYPE_SEPARATE_IMAGE,
++                                             SPVC_RESOURCE_TYPE_SEPARATE_SAMPLERS,
++                                             SPVC_RESOURCE_TYPE_STORAGE_IMAGE })
++            {
++                const spvc_reflected_resource *resourceList = nullptr;
++                size_t resourceListCount = 0;
++                if (spvc_resources_get_resource_list_for_type(resources, type,
++                                                              &resourceList, &resourceListCount) == SPVC_SUCCESS)
++                {
++                    for (size_t i = 0; i < resourceListCount; ++i) {
++                        spvc_compiler_set_decoration(d->mslGen, resourceList[i].id,
++                                                     SpvDecorationDescriptorSet, spvArgumentBufferSet);
++                        hasArgumentBuffer = true;
++                    }
++                }
++            }
++        }
++    }
++    if (hasArgumentBuffer) {
++        spvc_compiler_options_set_bool(options, SPVC_COMPILER_OPTION_MSL_ARGUMENT_BUFFERS, 1);
++        spvc_compiler_options_set_uint(options, SPVC_COMPILER_OPTION_MSL_ARGUMENT_BUFFERS_TIER, 1); // Tier2
++        for (uint set = 0; set < 8; ++set) {
++            if (set != spvArgumentBufferSet)
++                spvc_compiler_msl_add_discrete_descriptor_set(d->mslGen, set);
++        }
++        spvc_msl_resource_binding argBufBinding;
++        spvc_msl_resource_binding_init(&argBufBinding);
++        argBufBinding.stage = spvc_compiler_get_execution_model(d->mslGen);
++        argBufBinding.desc_set = spvArgumentBufferSet;
++        argBufBinding.binding = SPVC_MSL_ARGUMENT_BUFFER_BINDING;
++        argBufBinding.msl_buffer = spvArgumentBufferIndex;
++        spvc_compiler_msl_add_resource_binding(d->mslGen, &argBufBinding);
++    }
++
+     // leave platform set to macOS, it won't matter in practice (hopefully)
+     spvc_compiler_install_compiler_options(d->mslGen, options);
+
+@@ -1056,6 +1101,9 @@ QByteArray QSpirvShader::translateToMSL(int version,
+     if (isMultiView)
+         shaderInfo->extraBufferBindings[QShaderPrivate::MslMultiViewMaskBufferBinding] = spvViewMaskBufferIndex;
+
++    if (hasArgumentBuffer)
++        shaderInfo->extraBufferBindings[QShaderPrivate::MslArgumentBufferBinding] = spvArgumentBufferIndex;
++
+     // (Aim to) only store extraBufferBindings entries for things that really
+     // are present, because the presence of a key can already trigger certain
+     // behavior during rendering. (e.g. generating and exposing the
+diff --git a/src/shadertools/qspirvshader_p.h b/src/shadertools/qspirvshader_p.h
+index cbae4f9d..e6cb17e4 100644
+--- a/src/shadertools/qspirvshader_p.h
++++ b/src/shadertools/qspirvshader_p.h
+@@ -37,7 +37,8 @@ public:
+     enum class MslFlag {
+         VertexAsCompute = 0x01,
+         WithUInt16Index = 0x02,
+-        WithUInt32Index = 0x04
++        WithUInt32Index = 0x04,
++        ArgumentBuffers = 0x08
+     };
+     Q_DECLARE_FLAGS(MslFlags, MslFlag)
+
+diff --git a/tests/auto/buildtimeqsb/CMakeLists.txt b/tests/auto/buildtimeqsb/CMakeLists.txt
+index 3cf555d2..2d4ddc95 100644
+--- a/tests/auto/buildtimeqsb/CMakeLists.txt
++++ b/tests/auto/buildtimeqsb/CMakeLists.txt
+@@ -199,6 +199,18 @@ qt6_add_shaders(tst_buildtimeqsb "shaders_multiview_auto_glsl_desktop"
+         "color_multiview_glsl_desktop.vert.qsb"
+ )
+
++qt6_add_shaders(tst_buildtimeqsb "shaders_msl_argument_buffers"
++    PREFIX
++        "/test"
++    MSLARGUMENTBUFFERS
++    FILES
++        "subdir/texture.vert"
++        "subdir/texture.frag"
++    OUTPUTS
++        "argbuf_texture.vert.qsb"
++        "argbuf_texture.frag.qsb"
++)
++
+ qt6_add_shaders(tst_buildtimeqsb "shaders_with_at_in_path"
+     PREFIX
+         "/test"
+diff --git a/tests/auto/buildtimeqsb/tst_buildtimeqsb.cpp b/tests/auto/buildtimeqsb/tst_buildtimeqsb.cpp
+index 64a09b95..a8b8678a 100644
+--- a/tests/auto/buildtimeqsb/tst_buildtimeqsb.cpp
++++ b/tests/auto/buildtimeqsb/tst_buildtimeqsb.cpp
+@@ -5,6 +5,7 @@
+ #include <QFile>
+ #include <rhi/qshader.h>
+ #include <rhi/qrhi.h>
++#include <QtGui/private/qshader_p.h>
+
+ class tst_BuildTimeQsb : public QObject
+ {
+@@ -18,6 +19,7 @@ private slots:
+     void createPipeline();
+     void tessellation();
+     void multiviewSimple();
++    void mslArgumentBuffers();
+     void multiviewAutomatic();
+     void multiviewAutomaticGlsl();
+ };
+@@ -246,6 +248,26 @@ void tst_BuildTimeQsb::tessellation()
+     QCOMPARE(s.availableShaders().size(), 5); // SPIR-V, 2xGLSL, HLSL, MSL
+ }
+
++void tst_BuildTimeQsb::mslArgumentBuffers()
++{
++    // the keyword raises the MSL version to 21
++    const QShaderKey stdKey(QShader::MslShader, QShaderVersion(21));
++    const QShaderKey argBufKey(QShader::MslShader, QShaderVersion(21), QShader::ArgumentBufferShader);
++
++    QShader s = getShader(QLatin1String(":/test/argbuf_texture.frag.qsb"));
++    QVERIFY(s.isValid());
++    QVERIFY(s.availableShaders().contains(stdKey));
++    QVERIFY(s.availableShaders().contains(argBufKey));
++    QCOMPARE(s.nativeShaderInfo(argBufKey).extraBufferBindings.value(
++                 QShaderPrivate::MslArgumentBufferBinding, -1), 0);
++
++    // no textures, so no argument buffer variant
++    s = getShader(QLatin1String(":/test/argbuf_texture.vert.qsb"));
++    QVERIFY(s.isValid());
++    QVERIFY(s.availableShaders().contains(stdKey));
++    QVERIFY(!s.availableShaders().contains(argBufKey));
++}
++
+ void tst_BuildTimeQsb::multiviewSimple()
+ {
+     QShader s = getShader(QLatin1String(":/test/color_multiview.vert.qsb"));
+diff --git a/tests/auto/qshaderbaker/tst_qshaderbaker.cpp b/tests/auto/qshaderbaker/tst_qshaderbaker.cpp
+index 92dd6228..5a4bfcfb 100644
+--- a/tests/auto/qshaderbaker/tst_qshaderbaker.cpp
++++ b/tests/auto/qshaderbaker/tst_qshaderbaker.cpp
+@@ -32,6 +32,7 @@ private slots:
+     void reflectArrayOfStructInBlock();
+     void reflectCombinedImageSampler();
+     void mslNativeBindingMap();
++    void mslArgumentBuffers();
+     void hlslNativeBindingMap();
+     void reflectArraysOfSamplers();
+     void perTargetCompileMode();
+@@ -708,6 +709,85 @@ void tst_QShaderBaker::mslNativeBindingMap()
+     QVERIFY(nativeBindingMap.value(12).first != -1);
+ }
+
++void tst_QShaderBaker::mslArgumentBuffers()
++{
++    QShaderBaker baker;
++    baker.setSourceFileName(QLatin1String(":/data/sgtexture.frag"));
++    baker.setGeneratedShaderVariants({ QShader::StandardShader, QShader::ArgumentBufferShader });
++    QList<QShaderBaker::GeneratedShader> targets;
++    targets.append({ QShader::SpirvShader, QShaderVersion(100) });
++    targets.append({ QShader::GlslShader, QShaderVersion(150) });
++    targets.append({ QShader::MslShader, QShaderVersion(21) });
++    baker.setGeneratedShaders(targets);
++    QShader s = baker.bake();
++    QVERIFY(s.isValid());
++    QVERIFY(baker.errorMessage().isEmpty());
++
++    // the variant is MSL-only
++    QCOMPARE(s.availableShaders().size(), 4);
++    const QShaderKey stdKey(QShader::MslShader, QShaderVersion(21));
++    const QShaderKey argBufKey(QShader::MslShader, QShaderVersion(21), QShader::ArgumentBufferShader);
++    QVERIFY(s.availableShaders().contains(stdKey));
++    QVERIFY(s.availableShaders().contains(argBufKey));
++
++    const QByteArray argBufSource = s.shader(argBufKey).shader();
++    QVERIFY(argBufSource.contains(QByteArrayLiteral("struct spvDescriptorSetBuffer1")));
++    QVERIFY(argBufSource.contains(QByteArrayLiteral("[[id(0)]]")));
++    // buffers stay bound individually
++    QVERIFY(argBufSource.contains(QByteArrayLiteral("constant buf& ubuf [[buffer(1)]]")));
++    QVERIFY(!s.shader(stdKey).shader().contains(QByteArrayLiteral("spvDescriptorSetBuffer")));
++
++    const int argBufIndex = s.nativeShaderInfo(argBufKey).extraBufferBindings.value(
++                QShaderPrivate::MslArgumentBufferBinding, -1);
++    QCOMPARE(argBufIndex, 0);
++    QVERIFY(!s.nativeShaderInfo(stdKey).extraBufferBindings.contains(QShaderPrivate::MslArgumentBufferBinding));
++
++    // the combined image samplers now name slots in the argument buffer, and
++    // the uniform block has moved up to make room for the argument buffer
++    QShader::NativeResourceBindingMap map = s.nativeResourceBindingMap(argBufKey);
++    QCOMPARE(map.size(), 3);
++    QCOMPARE(map.value(0).first, 1);
++    QCOMPARE(map.value(1), std::make_pair(0, 1));
++    QCOMPARE(map.value(2), std::make_pair(2, 3));
++
++    map = s.nativeResourceBindingMap(stdKey);
++    QCOMPARE(map.value(0).first, 0);
++    QCOMPARE(map.value(1), std::make_pair(0, 0));
++
++    // no images or samplers, so no argument buffer and no extra key
++    baker.setSourceFileName(QLatin1String(":/data/color.vert"));
++    s = baker.bake();
++    QVERIFY(s.isValid());
++    QVERIFY(!s.availableShaders().contains(argBufKey));
++
++    // below MSL 2.0 the variant cannot be generated
++    baker.setSourceFileName(QLatin1String(":/data/sgtexture.frag"));
++    targets.clear();
++    targets.append({ QShader::SpirvShader, QShaderVersion(100) });
++    targets.append({ QShader::MslShader, QShaderVersion(12) });
++    baker.setGeneratedShaders(targets);
++    s = baker.bake();
++    QVERIFY(s.isValid());
++    QVERIFY(!s.availableShaders().contains(QShaderKey(QShader::MslShader, QShaderVersion(12),
++                                                      QShader::ArgumentBufferShader)));
++
++    // arrays keep their declared size, and the texture and sampler slots of an
++    // array stay that many ids apart
++    baker.setSourceFileName(QLatin1String(":/data/arrays_of_samplers.frag"));
++    targets.clear();
++    targets.append({ QShader::SpirvShader, QShaderVersion(100) });
++    targets.append({ QShader::MslShader, QShaderVersion(21) });
++    baker.setGeneratedShaders(targets);
++    s = baker.bake();
++    QVERIFY(s.isValid());
++    QVERIFY(s.availableShaders().contains(argBufKey));
++    QVERIFY(s.shader(argBufKey).shader().contains(
++                QByteArrayLiteral("array<texture2d<float>, 4> shadowMaps")));
++    map = s.nativeResourceBindingMap(argBufKey);
++    QCOMPARE(map.value(8).second - map.value(8).first, 4);
++    QCOMPARE(map.value(9).second - map.value(9).first, 4);
++}
++
+ void tst_QShaderBaker::hlslNativeBindingMap()
+ {
+     QShaderBaker baker;
+diff --git a/tools/qsb/Qt6ShaderToolsMacros.cmake b/tools/qsb/Qt6ShaderToolsMacros.cmake
+index b5fc9af2..6450167d 100644
+--- a/tools/qsb/Qt6ShaderToolsMacros.cmake
++++ b/tools/qsb/Qt6ShaderToolsMacros.cmake
+@@ -46,6 +46,10 @@
+ #         The multiview GLSL versions are 330,300es by default. When GLSL is specified, its versions
+ #         lower than 330 and 300 es are dropped. If that leaves no desktop or no ES version, while
+ #         GLSL had some, 330 or 300es is used instead, respectively.
++#     Specify MSLARGUMENTBUFFERS to also generate Metal shaders that access textures and samplers via
++#         an argument buffer. Needed for shaders used with indirect draw calls that source the draw
++#         count from a buffer. Argument buffers require Metal Shading Language 2.0 or newer, so
++#         a 1.x MSL version (such as the default 1.2) is raised to 2.1.
+ #     Specify MEDIUMP to inject "precision mediump float;" into GLSL ES fragment shaders instead of highp.
+ #     Specify ORIGINAL_FILES with matching elements for each entry in FILES to use the given filename
+ #     for dependency tracking (for DEPENDS and depfiles).
+@@ -75,7 +79,7 @@
+ function(_qt_internal_add_shaders_impl target resourcename)
+     cmake_parse_arguments(
+         arg
+-        "BATCHABLE;PRECOMPILE;PERTARGETCOMPILE;NOGLSL;NOHLSL;NOMSL;DEBUGINFO;OPTIMIZED;SILENT;QUIET;TESSELLATION;MULTIVIEW;MEDIUMP;_QT_INTERNAL"
++        "BATCHABLE;PRECOMPILE;PERTARGETCOMPILE;NOGLSL;NOHLSL;NOMSL;DEBUGINFO;OPTIMIZED;SILENT;QUIET;TESSELLATION;MULTIVIEW;MSLARGUMENTBUFFERS;MEDIUMP;_QT_INTERNAL"
+         "PREFIX;BASE;GLSL;HLSL;MSL;OUTPUT_TARGETS;TESSELLATION_VERTEX_COUNT;TESSELLATION_MODE;ZORDER_LOC;VIEW_COUNT"
+         "FILES;ORIGINAL_FILES;OUTPUTS;DEFINES"
+         ${ARGN}
+@@ -188,6 +192,9 @@ function(_qt_internal_add_shaders_impl target resourcename)
+             else()
+                 set(metal_lang_versions 12)
+             endif()
++            if (arg_MSLARGUMENTBUFFERS AND metal_lang_versions MATCHES "^1[0-9]$")
++                set(metal_lang_versions 21)
++            endif()
+             list(APPEND qsb_args "--msl")
+             list(APPEND qsb_args "${metal_lang_versions}")
+         endif()
+@@ -227,6 +234,10 @@ function(_qt_internal_add_shaders_impl target resourcename)
+             list(APPEND qsb_common_args "--msltess")
+         endif()
+
++        if (arg_MSLARGUMENTBUFFERS)
++            list(APPEND qsb_common_args "--msl-argument-buffers")
++        endif()
++
+         if (arg_TESSELLATION_VERTEX_COUNT)
+             list(APPEND qsb_common_args "--tess-vertex-count")
+             list(APPEND qsb_common_args "${arg_TESSELLATION_VERTEX_COUNT}")
+diff --git a/tools/qsb/qsb.cpp b/tools/qsb/qsb.cpp
+index 1c34f617..4792ac37 100644
+--- a/tools/qsb/qsb.cpp
++++ b/tools/qsb/qsb.cpp
+@@ -18,6 +18,7 @@
+ #endif
+
+ #include <cstdarg>
++#include <algorithm>
+ #include <cstdio>
+
+ // All qDebug must be guarded by !silent. For qWarnings, only the most
+@@ -190,6 +191,8 @@ static QString sourceVariantStr(const QShader::Variant &v)
+         return QLatin1String("UInt16IndexedVertexAsCompute");
+     case QShader::NonIndexedVertexAsComputeShader:
+         return QLatin1String("NonIndexedVertexAsCompute");
++    case QShader::ArgumentBufferShader:
++        return QLatin1String("ArgumentBuffer");
+     default:
+         Q_UNREACHABLE();
+     }
+@@ -247,7 +250,8 @@ static void dump(const QShader &bs)
+                     { QShaderPrivate::MslTessTescParamsBufferBinding, "tessellation(tesc)-params-buffer-binding" },
+                     { QShaderPrivate::MslTessTescInputBufferBinding, "tessellation(tesc)-input-buffer-binding" },
+                     { QShaderPrivate::MslBufferSizeBufferBinding, "buffer-size-buffer-binding" },
+-                    { QShaderPrivate::MslMultiViewMaskBufferBinding, "view-mask-buffer-binding" }
++                    { QShaderPrivate::MslMultiViewMaskBufferBinding, "view-mask-buffer-binding" },
++            { QShaderPrivate::MslArgumentBufferBinding, "argument-buffer-binding" }
+                 };
+                 bool known = false;
+                 for (size_t i = 0; i < sizeof(ebbNames) / sizeof(ebbNames[0]); ++i) {
+@@ -589,6 +593,11 @@ int main(int argc, char **argv)
+     QCommandLineOption shortcutDefaultOption("qt6", QObject::tr("Equivalent to --glsl \"100 es,120,150\" --hlsl 50 --msl 12. "
+                                                                 "This set is commonly used with shaders for Qt Quick materials and effects."));
+     cmdLineParser.addOption(shortcutDefaultOption);
++    QCommandLineOption mslArgBufOption("msl-argument-buffers",
++                                       QObject::tr("Also generates MSL 2.0+ shaders that access textures and samplers via a Metal "
++                                                   "argument buffer. Needed for shaders used with indirect draw calls that source "
++                                                   "the draw count from a buffer."));
++    cmdLineParser.addOption(mslArgBufOption);
+     QCommandLineOption tessOption("msltess", QObject::tr("Indicates that a vertex shader is going to be used in a pipeline with tessellation. "
+                                                          "Mandatory for vertex shaders planned to be used with tessellation when targeting Metal (--msl)."));
+     cmdLineParser.addOption(tessOption);
+@@ -724,8 +733,11 @@ int main(int argc, char **argv)
+             if (!buf.isEmpty()) {
+                 QShader bs = QShader::fromSerialized(buf);
+                 if (bs.isValid()) {
+-                    const bool batchable = cmdLineParser.isSet(batchableOption);
+-                    const QShader::Variant variant = batchable ? QShader::BatchableVertexShader : QShader::StandardShader;
++                    QShader::Variant variant = QShader::StandardShader;
++                    if (cmdLineParser.isSet(batchableOption))
++                        variant = QShader::BatchableVertexShader;
++                    else if (cmdLineParser.isSet(mslArgBufOption))
++                        variant = QShader::ArgumentBufferShader;
+                     if (cmdLineParser.isSet(dumpOption)) {
+                         dump(bs);
+                     } else if (cmdLineParser.isSet(extractOption)) {
+@@ -789,6 +801,9 @@ int main(int argc, char **argv)
+                      << QShader::UInt32IndexedVertexAsComputeShader
+                      << QShader::NonIndexedVertexAsComputeShader;
+         }
++        if (cmdLineParser.isSet(mslArgBufOption))
++            variants << QShader::ArgumentBufferShader;
++
+
+         if (cmdLineParser.isSet(tessModeOption)) {
+             const QString tessModeStr = cmdLineParser.value(tessModeOption).toLower();
+@@ -873,6 +888,15 @@ int main(int argc, char **argv)
+             }
+         }
+
++        if (cmdLineParser.isSet(mslArgBufOption)) {
++            const bool haveMsl20 = std::any_of(genShaders.cbegin(), genShaders.cend(),
++                                               [](const QShaderBaker::GeneratedShader &g) {
++                return g.first == QShader::MslShader && g.second.version() >= 20;
++            });
++            if (!haveMsl20)
++                printError("--msl-argument-buffers needs an MSL version of at least 20");
++        }
++
+         baker.setGeneratedShaders(genShaders);
+
+         if (cmdLineParser.isSet(defineOption)) {

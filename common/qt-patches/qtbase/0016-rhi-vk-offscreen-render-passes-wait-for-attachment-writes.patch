@@ -24,12 +24,11 @@ chains with the tracking barriers.
  1 file changed, 24 insertions(+), 4 deletions(-)
 
 diff --git a/src/gui/rhi/qrhivulkan.cpp b/src/gui/rhi/qrhivulkan.cpp
-index f3f615d1f337..3328dfafc712 100644
+index 3d870d40179..61641e84150 100644
 --- a/src/gui/rhi/qrhivulkan.cpp
 +++ b/src/gui/rhi/qrhivulkan.cpp
-@@ -2271,10 +2271,30 @@ bool QRhiVulkan::createOffscreenRenderPass(QVkRenderPassDescriptor *rpD,
-     selfDependency.dependencyFlags = depFlags;
-     rpD->subpassDeps.append(selfDependency);
+@@ -2331,9 +2331,29 @@ bool QRhiVulkan::createOffscreenRenderPass(QVkRenderPassDescriptor *rpD,
+     addSelfDependency(rpD);
  
 -    // rpD->subpassDeps stays empty: don't yet know the correct initial/final
 -    // access and stage stuff for the implicit deps at this point, so leave it
