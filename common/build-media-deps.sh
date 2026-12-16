@@ -67,9 +67,21 @@ _md_build_dir() { echo "$1-build${MD_BUILD_TAG:-}"; }
 # in particular an SRT built with the OpenSSL 3 headers cannot be reused.
 _md_marker_value() {
   case "$1" in
-    libjpeg) echo "$LIBJPEGTURBO_VERSION" ;;
-    snappy)  echo "$SNAPPY_VERSION" ;;
-    srt)     echo "$SRT_VERSION/$OPENSSL_VERSION" ;;
+    amf_headers)    echo "$AMF_VERSION" ;;
+    vulkan_headers) echo "$VULKAN_HEADERS_VERSION" ;;
+    glslang)        echo "$GLSLANG_VERSION" ;;
+    libplacebo)     echo "$LIBPLACEBO_VERSION/$GLSLANG_VERSION/$VULKAN_HEADERS_VERSION/$MESON_GPU_VERSION" ;;
+    dav1d)          echo "$DAV1D_VERSION" ;;
+    x264)           echo "$X264_VERSION" ;;
+    x265)           echo "$X265_VERSION" ;;
+    opus)           echo "$OPUS_VERSION" ;;
+    vpx)            echo "$VPX_VERSION" ;;
+    webp)           echo "$WEBP_VERSION" ;;
+    libjpeg)        echo "$LIBJPEGTURBO_VERSION" ;;
+    snappy)         echo "$SNAPPY_VERSION" ;;
+    mp3lame)        echo "$LAME_VERSION" ;;
+    xml2)           echo "$LIBXML2_VERSION" ;;
+    srt)            echo "$SRT_VERSION/$OPENSSL_VERSION" ;;
   esac
 }
 _md_done() {
@@ -425,10 +437,10 @@ _md_build_mp3lame() {
   # MP3 encoding. ffmpeg has NO native MP3 encoder -- without this, score cannot
   # export MP3 at all. SourceForge is lame's only home, so the ossia release
   # mirrors the tarball.
-  _md_fetch_tar lame 1 \
+  _md_fetch_tar "lame-$LAME_VERSION" 1 \
     https://github.com/ossia/sdk/releases/download/sdk36/lame-$LAME_VERSION.tar.gz \
     https://downloads.sourceforge.net/project/lame/lame/$LAME_VERSION/lame-$LAME_VERSION.tar.gz
-  ( cd "$MEDIA_DEPS_SRC/lame"
+  ( cd "$MEDIA_DEPS_SRC/lame-$LAME_VERSION"
     rm -f config.status
     ./configure --prefix="$(_md_native_prefix)" \
       --enable-static --disable-shared --disable-frontend --disable-gtktest --with-pic \

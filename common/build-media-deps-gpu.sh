@@ -137,12 +137,13 @@ _md_build_libplacebo() {   # ffmpeg's `libplacebo` filter (needs Vulkan + glslan
   ninja -C "$(_md_build_dir libplacebo)" || return 1
   ninja -C "$(_md_build_dir libplacebo)" install || return 1
 
-  # ffmpeg probes with `pkg-config --static --libs libplacebo` and link-tests
-  # pl_vulkan_create with the C driver, so Libs.private must carry everything
-  # the static archive needs: the glslang libraries and the C++ runtime. meson
-  # lists the find_library() results itself; the runtime it cannot know about.
+  # Meson may put absolute archive paths in Libs, including /usr/lib/libglslang.a
+  # when a host glslang is installed. Linking that and our static SDK copy
+  # together gives duplicate symbols. Use the SDK's -L${libdir} and the
+  # ordered -l flags below instead, also when the SDK is relocated.
   local pc="$MEDIA_DEPS_PREFIX/lib/pkgconfig/libplacebo.pc"
   [[ -f "$pc" ]] || { echo "media-deps: libplacebo.pc missing after install" >&2; return 1; }
+  sed -E -i.bak '/^Libs(\.private)?:/s@ [^ ]*/lib(glslang-default-resource-limits|glslang|SPIRV|MachineIndependent|GenericCodeGen|OSDependent)\.a@@g' "$pc"
   if ! grep -q '^Libs.private:' "$pc"; then
     echo 'Libs.private:' >> "$pc"
   fi
