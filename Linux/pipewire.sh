@@ -3,7 +3,8 @@
 source ./common.sh clang
 source ../common/clone-pipewire.sh
 
-if [[ -f $INSTALL_PREFIX/pipewire/bin/pipewire ]]; then
+if [[ -f $INSTALL_PREFIX/pipewire/bin/pipewire ]] &&
+    grep -Fxq "Version: $PIPEWIRE_VERSION" "$INSTALL_PREFIX"/pipewire/lib*/pkgconfig/libpipewire-0.3.pc; then
   exit 0
 fi
 (
@@ -23,8 +24,11 @@ fi
   # modules, and the SDK ships pipewire only so score can link the client
   # library -- RTP modules come from the user's own pipewire daemon. Nothing is
   # lost; before this the module was simply never built.
+  # Do not let the host udev.pc install rules outside the SDK prefix.
   PW_OPTS=(--prefix=$INSTALL_PREFIX/pipewire "-Dsession-managers=[]"
-           -Dexamples=disabled -Dtests=disabled -Dsystemd=disabled
+           -Dudevrulesdir="$INSTALL_PREFIX/pipewire/lib/udev/rules.d"
+           -Dexamples=disabled -Dtests=disabled -Dlibsystemd=disabled -Dlogind=disabled
+           -Dsystemd-system-service=disabled -Dsystemd-user-service=disabled
            -Ddbus=disabled -Dflatpak=disabled -Dopus=disabled)
   meson setup build "${PW_OPTS[@]}"
   meson configure build "${PW_OPTS[@]}"
