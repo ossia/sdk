@@ -29,8 +29,6 @@ refs/changes/69/761469/12 tests-ok
 refs/changes/41/763541/4
 # rhi: Add a shader variant for Metal argument buffers
 refs/changes/31/763731/5
-# macos: use same convention than other platforms for GL multisampling
-refs/changes/38/767938/1
 
 # More RHI fixes merged to dev and missing from 6.12.
 # rhi: Report the per-stage storage buffer limits

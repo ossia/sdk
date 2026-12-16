@@ -47,10 +47,10 @@ Null backend, with an autotest (tst_QRhi::bufferWriteSerial).
  7 files changed, 287 insertions(+), 1 deletion(-)
 
 diff --git a/src/gui/rhi/qrhi.cpp b/src/gui/rhi/qrhi.cpp
-index ac07c210..265e806a 100644
+index 22e1d0a6a9e..8e1288664cf 100644
 --- a/src/gui/rhi/qrhi.cpp
 +++ b/src/gui/rhi/qrhi.cpp
-@@ -4286,6 +4286,91 @@ void QRhiBuffer::fullDynamicBufferUpdateForCurrentFrame(const void *data, quint3
+@@ -4342,6 +4342,91 @@ void QRhiBuffer::fullDynamicBufferUpdateForCurrentFrame(const void *data, quint3
      }
  }
  
@@ -142,7 +142,7 @@ index ac07c210..265e806a 100644
  /*!
      \class QRhiRenderBuffer
      \inmodule QtGuiPrivate
-@@ -5885,12 +5970,56 @@ void QRhiImplementation::updateLayoutDesc(QRhiShaderResourceBindings *srb)
+@@ -5943,12 +6028,56 @@ void QRhiImplementation::updateLayoutDesc(QRhiShaderResourceBindings *srb)
  {
      srb->m_layoutDescHash = 0;
      srb->m_layoutDesc.clear();
@@ -200,7 +200,7 @@ index ac07c210..265e806a 100644
  }
  
 diff --git a/src/gui/rhi/qrhi.h b/src/gui/rhi/qrhi.h
-index 9a75bfec..893f22ac 100644
+index 9a75bfec53f..893f22ac62b 100644
 --- a/src/gui/rhi/qrhi.h
 +++ b/src/gui/rhi/qrhi.h
 @@ -899,11 +899,16 @@ public:
@@ -229,10 +229,10 @@ index 9a75bfec..893f22ac 100644
  #ifndef QT_NO_DEBUG_STREAM
      friend Q_GUI_EXPORT QDebug operator<<(QDebug, const QRhiShaderResourceBindings &);
 diff --git a/src/gui/rhi/qrhi_p.h b/src/gui/rhi/qrhi_p.h
-index 6cc5218b..31a0c3e1 100644
+index 08f381b9de9..c50d1a3f6ba 100644
 --- a/src/gui/rhi/qrhi_p.h
 +++ b/src/gui/rhi/qrhi_p.h
-@@ -218,6 +218,9 @@ public:
+@@ -220,6 +220,9 @@ public:
      bool sanityCheckResourceOwnership(QRhiResource *maybeResource);
      void updateLayoutDesc(QRhiShaderResourceBindings *srb);
  
@@ -243,18 +243,18 @@ index 6cc5218b..31a0c3e1 100644
      {
          const quint32 ver = (QT_VERSION_MAJOR << 16) | (QT_VERSION_MINOR << 8) | (QT_VERSION_PATCH);
 diff --git a/src/gui/rhi/qrhigles2.cpp b/src/gui/rhi/qrhigles2.cpp
-index 861cb3fe..4f985657 100644
+index 07d94473026..bdbb6f66f05 100644
 --- a/src/gui/rhi/qrhigles2.cpp
 +++ b/src/gui/rhi/qrhigles2.cpp
-@@ -2158,6 +2158,7 @@ void QRhiGles2::setShaderResources(QRhiCommandBuffer *cb, QRhiShaderResourceBind
+@@ -2218,6 +2218,7 @@ void QRhiGles2::setShaderResources(QRhiCommandBuffer *cb, QRhiShaderResourceBind
      }
  
      QGles2ShaderResourceBindings *srbD = QRHI_RES(QGles2ShaderResourceBindings, srb);
 +    storageBuffersWritten(srb);
-     if (cbD->passNeedsResourceTracking) {
-         QRhiPassResourceTracker &passResTracker(cbD->passResTrackers[cbD->currentPassResTrackerIndex]);
-         for (int i = 0, ie = srbD->m_bindings.size(); i != ie; ++i) {
-@@ -3029,6 +3030,7 @@ void QRhiGles2::enqueueResourceUpdates(QRhiCommandBuffer *cb, QRhiResourceUpdate
+     // The storage images and buffers are tracked also in a pass begun with
+     // DoNotTrackResourcesForCompute, so that the barriers between dependent
+     // draws do not depend on the flag. Everything else is tracked only for
+@@ -3119,6 +3120,7 @@ void QRhiGles2::enqueueResourceUpdates(QRhiCommandBuffer *cb, QRhiResourceUpdate
          const QRhiResourceUpdateBatchPrivate::BufferOp &u(ud->bufferOps[opIdx]);
          if (u.type == QRhiResourceUpdateBatchPrivate::BufferOp::DynamicUpdate) {
              QGles2Buffer *bufD = QRHI_RES(QGles2Buffer, u.buf);
@@ -262,7 +262,7 @@ index 861cb3fe..4f985657 100644
              Q_ASSERT(bufD->m_type == QRhiBuffer::Dynamic);
              if (bufD->m_usage.testFlag(QRhiBuffer::UniformBuffer)) {
                  memcpy(bufD->data.data() + u.offset, u.data.constData(), size_t(u.data.size()));
-@@ -3044,6 +3046,7 @@ void QRhiGles2::enqueueResourceUpdates(QRhiCommandBuffer *cb, QRhiResourceUpdate
+@@ -3134,6 +3136,7 @@ void QRhiGles2::enqueueResourceUpdates(QRhiCommandBuffer *cb, QRhiResourceUpdate
              }
          } else if (u.type == QRhiResourceUpdateBatchPrivate::BufferOp::StaticUpload) {
              QGles2Buffer *bufD = QRHI_RES(QGles2Buffer, u.buf);
@@ -270,7 +270,7 @@ index 861cb3fe..4f985657 100644
              Q_ASSERT(bufD->m_type != QRhiBuffer::Dynamic);
              Q_ASSERT(u.offset + u.data.size() <= bufD->m_size);
              if (bufD->m_usage.testFlag(QRhiBuffer::UniformBuffer)) {
-@@ -6284,6 +6287,7 @@ bool QGles2Buffer::create()
+@@ -6450,6 +6453,7 @@ bool QGles2Buffer::create()
              return false;
          }
          data.resize(nonZeroSize);
@@ -278,7 +278,7 @@ index 861cb3fe..4f985657 100644
          return true;
      }
  
-@@ -6307,6 +6311,7 @@ bool QGles2Buffer::create()
+@@ -6473,6 +6477,7 @@ bool QGles2Buffer::create()
  
      usageState.access = AccessNone;
  
@@ -286,7 +286,7 @@ index 861cb3fe..4f985657 100644
      rhiD->registerResource(this);
      return true;
  }
-@@ -6322,6 +6327,7 @@ QRhiBuffer::NativeBuffer QGles2Buffer::nativeBuffer()
+@@ -6488,6 +6493,7 @@ QRhiBuffer::NativeBuffer QGles2Buffer::nativeBuffer()
  char *QGles2Buffer::beginFullDynamicBufferUpdateForCurrentFrame()
  {
      Q_ASSERT(m_type == Dynamic);
@@ -294,7 +294,7 @@ index 861cb3fe..4f985657 100644
      if (!m_usage.testFlag(UniformBuffer)) {
          QRHI_RES_RHI(QRhiGles2);
          rhiD->f->glBindBuffer(targetForDataOps, buffer);
-@@ -6351,6 +6357,7 @@ void QGles2Buffer::endFullDynamicBufferUpdateForCurrentFrame()
+@@ -6517,6 +6523,7 @@ void QGles2Buffer::endFullDynamicBufferUpdateForCurrentFrame()
  
  void QGles2Buffer::fullDynamicBufferUpdateForCurrentFrame(const void *bufferData, quint32 size)
  {
@@ -303,7 +303,7 @@ index 861cb3fe..4f985657 100644
      if (!m_usage.testFlag(UniformBuffer)) {
          QRHI_RES_RHI(QRhiGles2);
 diff --git a/src/gui/rhi/qrhinull.cpp b/src/gui/rhi/qrhinull.cpp
-index 094bd1cd..7dbc6723 100644
+index efc3ee981bf..c49c2ee3e72 100644
 --- a/src/gui/rhi/qrhinull.cpp
 +++ b/src/gui/rhi/qrhinull.cpp
 @@ -264,9 +264,10 @@ void QRhiNull::setShaderResources(QRhiCommandBuffer *cb, QRhiShaderResourceBindi
@@ -318,7 +318,7 @@ index 094bd1cd..7dbc6723 100644
  }
  
  void QRhiNull::setVertexInput(QRhiCommandBuffer *cb,
-@@ -561,6 +562,7 @@ void QRhiNull::resourceUpdate(QRhiCommandBuffer *cb, QRhiResourceUpdateBatch *re
+@@ -560,6 +561,7 @@ void QRhiNull::resourceUpdate(QRhiCommandBuffer *cb, QRhiResourceUpdateBatch *re
                  || u.type == QRhiResourceUpdateBatchPrivate::BufferOp::StaticUpload)
          {
              QNullBuffer *bufD = QRHI_RES(QNullBuffer, u.buf);
@@ -326,7 +326,7 @@ index 094bd1cd..7dbc6723 100644
              memcpy(bufD->data + u.offset, u.data.constData(), size_t(u.data.size()));
          } else if (u.type == QRhiResourceUpdateBatchPrivate::BufferOp::Read) {
              QRhiReadbackResult *result = u.result;
-@@ -691,6 +693,7 @@ bool QNullBuffer::create()
+@@ -690,6 +692,7 @@ bool QNullBuffer::create()
      memset(data, 0, m_size);
  
      QRHI_RES_RHI(QRhiNull);
@@ -334,7 +334,7 @@ index 094bd1cd..7dbc6723 100644
      rhiD->registerResource(this);
  
      return true;
-@@ -699,6 +702,7 @@ bool QNullBuffer::create()
+@@ -698,6 +701,7 @@ bool QNullBuffer::create()
  char *QNullBuffer::beginFullDynamicBufferUpdateForCurrentFrame()
  {
      Q_ASSERT(m_type == Dynamic);
@@ -343,10 +343,10 @@ index 094bd1cd..7dbc6723 100644
  }
  
 diff --git a/src/gui/rhi/qrhivulkan.cpp b/src/gui/rhi/qrhivulkan.cpp
-index 3328dfaf..06fcd8ed 100644
+index 61641e84150..f95f37ff696 100644
 --- a/src/gui/rhi/qrhivulkan.cpp
 +++ b/src/gui/rhi/qrhivulkan.cpp
-@@ -4557,6 +4557,7 @@ void QRhiVulkan::enqueueResourceUpdates(QVkCommandBuffer *cbD, QRhiResourceUpdat
+@@ -4626,6 +4626,7 @@ void QRhiVulkan::enqueueResourceUpdates(QVkCommandBuffer *cbD, QRhiResourceUpdat
          const QRhiResourceUpdateBatchPrivate::BufferOp &u(ud->bufferOps[opIdx]);
          if (u.type == QRhiResourceUpdateBatchPrivate::BufferOp::DynamicUpdate) {
              QVkBuffer *bufD = QRHI_RES(QVkBuffer, u.buf);
@@ -354,7 +354,7 @@ index 3328dfaf..06fcd8ed 100644
              Q_ASSERT(bufD->m_type == QRhiBuffer::Dynamic);
              for (int i = 0; i < QVK_FRAMES_IN_FLIGHT; ++i) {
                  if (u.offset == 0 && u.data.size() == bufD->m_size)
-@@ -4565,6 +4566,7 @@ void QRhiVulkan::enqueueResourceUpdates(QVkCommandBuffer *cbD, QRhiResourceUpdat
+@@ -4634,6 +4635,7 @@ void QRhiVulkan::enqueueResourceUpdates(QVkCommandBuffer *cbD, QRhiResourceUpdat
              }
          } else if (u.type == QRhiResourceUpdateBatchPrivate::BufferOp::StaticUpload) {
              QVkBuffer *bufD = QRHI_RES(QVkBuffer, u.buf);
@@ -362,7 +362,7 @@ index 3328dfaf..06fcd8ed 100644
              Q_ASSERT(bufD->m_type != QRhiBuffer::Dynamic);
              Q_ASSERT(u.offset + u.data.size() <= bufD->m_size);
  
-@@ -6298,6 +6300,7 @@ void QRhiVulkan::setShaderResources(QRhiCommandBuffer *cb, QRhiShaderResourceBin
+@@ -6365,6 +6367,7 @@ void QRhiVulkan::setShaderResources(QRhiCommandBuffer *cb, QRhiShaderResourceBin
      }
  
      QVkShaderResourceBindings *srbD = QRHI_RES(QVkShaderResourceBindings, srb);
@@ -370,7 +370,7 @@ index 3328dfaf..06fcd8ed 100644
      auto &descSetBd(srbD->boundResourceData[currentFrameSlot]);
      bool rewriteDescSet = false;
      bool addWriteBarrier = false;
-@@ -7653,6 +7656,7 @@ bool QVkBuffer::create()
+@@ -7733,6 +7736,7 @@ bool QVkBuffer::create()
  
      lastActiveFrameSlot = -1;
      generation += 1;
@@ -378,7 +378,7 @@ index 3328dfaf..06fcd8ed 100644
      rhiD->registerResource(this);
      return true;
  }
-@@ -7683,6 +7687,7 @@ char *QVkBuffer::beginFullDynamicBufferUpdateForCurrentFrame()
+@@ -7763,6 +7767,7 @@ char *QVkBuffer::beginFullDynamicBufferUpdateForCurrentFrame()
      Q_ASSERT(m_type == Dynamic);
      QRHI_RES_RHI(QRhiVulkan);
      Q_ASSERT(rhiD->inFrame);
@@ -387,7 +387,7 @@ index 3328dfaf..06fcd8ed 100644
      void *p = nullptr;
      VmaAllocation a = toVmaAllocation(allocations[slot]);
 diff --git a/tests/auto/gui/rhi/qrhi/tst_qrhi.cpp b/tests/auto/gui/rhi/qrhi/tst_qrhi.cpp
-index 99d343ea..acb62556 100644
+index 99d343ea60c..acb62556da6 100644
 --- a/tests/auto/gui/rhi/qrhi/tst_qrhi.cpp
 +++ b/tests/auto/gui/rhi/qrhi/tst_qrhi.cpp
 @@ -70,6 +70,8 @@ private slots:

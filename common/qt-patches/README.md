@@ -23,12 +23,6 @@ targets but strips every module export while building WASM's native shared host
 tools. Preserve the standard shared-library branch, then enable the extra
 exports only for static library builds.
 
-### qtbase/0001-corelib-include-exception-for-terminate.patch
-
-Clang 23's libc++ no longer exposes `std::terminate` through Qt's transitive
-includes. The removed `qTerminate()` compatibility API needs `<exception>`
-directly. Remove this patch once the include lands upstream.
-
 ### qtbase/0001-rhi-gl-support-unsigned-uniform-arrays.patch
 
 The dev change fixes std140 unpacking and uploads for arrays of unsigned
@@ -42,17 +36,12 @@ Clang 23's libc++ no longer provides C allocation and sorting declarations
 transitively. xatlas calls `realloc`, `free`, and `qsort`, so include their
 defining C standard library header directly.
 
-### qtquick3d/0002-directional-pcf-shadows-clamp-split-index.patch
+### qtshadertools/0001-add-msl-argument-buffer-support.patch
 
-`findSplitIndex()` returns -1 for a fragment past the last cascade split. The
-directional PCF shadow path (the default `softShadowQuality`) indexed
-`matrices[]`, `dimensionsInverted[]` and `atlasLocations[]` with it and only
-masked the result afterwards; the hard path clamps first. On D3D12 the
-out-of-bounds root-CBV read in DXIL hangs the GPU: DRED shows the first opaque
-draw of the main pass never completing, then `DXGI_ERROR_DEVICE_HUNG`. Any
-DirectionalLight with `castsShadow: true` whose camera sees past the last split
-removes the device (score's docs `3d/gltf-checkers`). Clamp as the hard path
-does; the masked output is unchanged. Not yet submitted upstream.
+Gerrit 763732/2 supplies the Metal argument-buffer shader variant used by
+qtbase pick 763731/5. Its CMake and test hunks conflict with the multiview
+GLSL version selection backported to 6.12 (d0da0579). This rebase keeps both
+options and their tests. Drop it when 6.12 gains the variant.
 
 ### qtbase/0001-darwin-futex-runtime-availability-check.patch
 
@@ -87,15 +76,6 @@ half of the pick no longer matches. This is 726771 rebased: the wait still moves
 above the `surfacePixelSize()` read, but it is upstream's queue wait that moves,
 not the old device wait. Drop this and go back to `qt_pick` once 726771 lands
 and is picked to 6.12.
-
-### qtbase/0006-rhi-d3d12-stage-static-buffer-uploads-by-their-size.patch
-
-`QRhiD3D12` sized the staging area of every static buffer upload by the whole
-destination buffer, not by the uploaded range. score's Scene Preprocessor
-queues hundreds of small uploads into 128 MB mesh buffers in one batch, which
-asked for about 96 GB of upload heap and failed with `E_OUTOFMEMORY`. The patch
-stages only the uploaded bytes. Not submitted upstream yet; remove it when an
-equivalent fix lands.
 
 ### qtbase/0007-rhi-d3d12-generate-mipmaps-for-srgb-textures.patch
 
@@ -177,14 +157,6 @@ target, so `beginExternal()` inside it aborts debug builds (score's voxel
 examples, which record external Vulkan commands in a compute pass). Release
 builds are unaffected: a null render target is what the compute path expects.
 The assertion moves into the render pass branch. Not submitted upstream yet.
-
-### qtbase/0014-rhi-gl-no-min-filter-on-multisample-textures.patch
-
-`QGles2Texture::create()` sets `GL_TEXTURE_MIN_FILTER` on every texture,
-including `GL_TEXTURE_2D_MULTISAMPLE` ones, which take no sampler state: each
-multisample texture (Qt Quick 3D's MSAA render texture, so every glTF scene in
-score on OpenGL) raises `GL_INVALID_ENUM` and fails strict KHR_debug checks.
-It is skipped when `samples > 1`. Not submitted upstream yet.
 
 ### qtshadertools/0002-spirv-cross-glsl-viewindex-int-cast.patch
 

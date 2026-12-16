@@ -10,10 +10,10 @@ vkQueueWaitIdle(gfxQueue), so the moved statement is upstream's, not the
 original one.
 ---
 diff --git a/src/gui/rhi/qrhivulkan.cpp b/src/gui/rhi/qrhivulkan.cpp
-index b1da62cd..995dff50 100644
+index d56c9419ae9..c4112aa8d50 100644
 --- a/src/gui/rhi/qrhivulkan.cpp
 +++ b/src/gui/rhi/qrhivulkan.cpp
-@@ -2303,14 +2303,16 @@ bool QRhiVulkan::createOffscreenRenderPass(QVkRenderPassDescriptor *rpD,
+@@ -2378,14 +2378,16 @@ bool QRhiVulkan::createOffscreenRenderPass(QVkRenderPassDescriptor *rpD,
  bool QRhiVulkan::recreateSwapChain(QRhiSwapChain *swapChain)
  {
      QVkSwapChain *swapChainD = QRHI_RES(QVkSwapChain, swapChain);
@@ -33,7 +33,7 @@ index b1da62cd..995dff50 100644
      if (!vkCreateSwapchainKHR) {
          vkCreateSwapchainKHR = reinterpret_cast<PFN_vkCreateSwapchainKHR>(f->vkGetDeviceProcAddr(dev, "vkCreateSwapchainKHR"));
          vkDestroySwapchainKHR = reinterpret_cast<PFN_vkDestroySwapchainKHR>(f->vkGetDeviceProcAddr(dev, "vkDestroySwapchainKHR"));
-@@ -2325,6 +2327,26 @@ bool QRhiVulkan::recreateSwapChain(QRhiSwapChain *swapChain)
+@@ -2400,6 +2402,26 @@ bool QRhiVulkan::recreateSwapChain(QRhiSwapChain *swapChain)
  
      VkSurfaceCapabilitiesKHR surfaceCaps;
      vkGetPhysicalDeviceSurfaceCapabilitiesKHR(physDev, swapChainD->surface, &surfaceCaps);
@@ -60,22 +60,11 @@ index b1da62cd..995dff50 100644
      quint32 reqBufferCount;
      if (swapChainD->m_flags.testFlag(QRhiSwapChain::MinimalBufferCount) || surfaceCaps.maxImageCount == 0) {
          reqBufferCount = qMax<quint32>(2, surfaceCaps.minImageCount);
-@@ -9401,14 +9423,16 @@ bool QVkSwapChain::createOrResize()
+@@ -9776,7 +9798,6 @@ bool QVkSwapChain::createOrResize()
          destroy();
  
      window = m_window;
--    m_currentPixelSize = surfacePixelSize();
--    pixelSize = m_currentPixelSize;
+-    pixelSize = surfacePixelSize();
  
      if (!rhiD->recreateSwapChain(this)) {
          qWarning("Failed to create new swapchain");
-         return false;
-     }
- 
-+    // pixelSize may have been clamped by recreateSwapChain() to match the
-+    // actual surface capabilities; keep m_currentPixelSize in sync.
-+    m_currentPixelSize = pixelSize;
-+
-     if (needsRegistration || !rhiD->swapchains.contains(this))
-         rhiD->swapchains.insert(this);
- 

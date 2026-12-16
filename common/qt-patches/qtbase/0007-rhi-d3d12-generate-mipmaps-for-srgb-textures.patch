@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Jean-Michael Celerier <jmcelerier@sat.qc.ca>
 Date: Sat, 10 Oct 2026 23:27:02 -0400
-Subject: [PATCH 2/2] rhi: d3d12: generate mipmaps for sRGB textures
+Subject: [PATCH] rhi: d3d12: generate mipmaps for sRGB textures
 
 The mipmap generators wrote the chain through typed UAVs in the
 texture's own format. sRGB formats cannot be used for typed UAVs, so
@@ -1453,10 +1453,10 @@ index b6c75ab845..04f36331cb 100644
      dstMip[DTid.xyz] = result;
  }
 diff --git a/src/gui/rhi/qrhid3d12.cpp b/src/gui/rhi/qrhid3d12.cpp
-index 09a91ab931..7d44d3dca1 100644
+index 5d9088d8e4c..510146cf566 100644
 --- a/src/gui/rhi/qrhid3d12.cpp
 +++ b/src/gui/rhi/qrhid3d12.cpp
-@@ -3871,6 +3871,58 @@ void QD3D12MipmapGenerator::destroy()
+@@ -3886,6 +3886,58 @@ void QD3D12MipmapGenerator::destroy()
      createFailed = false;
  }
  
@@ -1515,7 +1515,7 @@ index 09a91ab931..7d44d3dca1 100644
  void QD3D12MipmapGenerator::generate(QD3D12CommandBuffer *cbD, const QD3D12ObjectHandle &textureHandle)
  {
      if (!ensureCreated())
-@@ -3924,6 +3976,8 @@ void QD3D12MipmapGenerator::generate(QD3D12CommandBuffer *cbD, const QD3D12Objec
+@@ -3939,6 +3991,8 @@ void QD3D12MipmapGenerator::generate(QD3D12CommandBuffer *cbD, const QD3D12Objec
          quint32 numMipLevels;
          float texelWidth;
          float texelHeight;
@@ -1524,8 +1524,8 @@ index 09a91ab931..7d44d3dca1 100644
      };
  
      const quint32 allocSize = QD3D12StagingArea::allocSizeForArray(sizeof(CBufData), mipLevelCount * layerCount);
-@@ -3974,7 +4028,9 @@ void QD3D12MipmapGenerator::generate(QD3D12CommandBuffer *cbD, const QD3D12Objec
-                 level,
+@@ -3992,7 +4046,9 @@ void QD3D12MipmapGenerator::generate(QD3D12CommandBuffer *cbD, const QD3D12Objec
+                 0,
                  numGenMips,
                  1.0f / float(levelPlusOneMipWidth),
 -                1.0f / float(levelPlusOneMipHeight)
@@ -1535,7 +1535,7 @@ index 09a91ab931..7d44d3dca1 100644
              };
  
              QD3D12StagingArea::Allocation cbuf = workArea->get(sizeof(cbufData));
-@@ -3983,7 +4039,7 @@ void QD3D12MipmapGenerator::generate(QD3D12CommandBuffer *cbD, const QD3D12Objec
+@@ -4001,7 +4057,7 @@ void QD3D12MipmapGenerator::generate(QD3D12CommandBuffer *cbD, const QD3D12Objec
  
              QD3D12Descriptor srv = rhiD->shaderVisibleCbvSrvUavHeap.perFrameHeapSlice[rhiD->currentFrameSlot].get(1);
              D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc = {};
@@ -1544,7 +1544,7 @@ index 09a91ab931..7d44d3dca1 100644
              srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
              if (isCubeOrArray) {
                  srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2DARRAY;
-@@ -4003,7 +4059,7 @@ void QD3D12MipmapGenerator::generate(QD3D12CommandBuffer *cbD, const QD3D12Objec
+@@ -4023,7 +4079,7 @@ void QD3D12MipmapGenerator::generate(QD3D12CommandBuffer *cbD, const QD3D12Objec
              for (quint32 uavIdx = 0; uavIdx < 4; ++uavIdx) {
                  const quint32 uavMipLevel = qMin(level + 1u + uavIdx, res->desc.MipLevels - 1u);
                  D3D12_UNORDERED_ACCESS_VIEW_DESC uavDesc = {};
@@ -1553,7 +1553,7 @@ index 09a91ab931..7d44d3dca1 100644
                  if (isCubeOrArray) {
                      uavDesc.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2DARRAY;
                      uavDesc.Texture2DArray.MipSlice = uavMipLevel;
-@@ -4190,6 +4246,8 @@ void QD3D12MipmapGenerator3D::generate(QD3D12CommandBuffer *cbD, const QD3D12Obj
+@@ -4210,6 +4266,8 @@ void QD3D12MipmapGenerator3D::generate(QD3D12CommandBuffer *cbD, const QD3D12Obj
          float texelHeight;
          float texelDepth;
          quint32 srcMipLevel;
@@ -1562,18 +1562,18 @@ index 09a91ab931..7d44d3dca1 100644
      };
  
      const quint32 allocSize = QD3D12StagingArea::allocSizeForArray(sizeof(CBufData), mipLevelCount);
-@@ -4233,7 +4291,9 @@ void QD3D12MipmapGenerator3D::generate(QD3D12CommandBuffer *cbD, const QD3D12Obj
+@@ -4256,7 +4314,9 @@ void QD3D12MipmapGenerator3D::generate(QD3D12CommandBuffer *cbD, const QD3D12Obj
              1.0f / float(levelPlusOneMipWidth),
              1.0f / float(levelPlusOneMipHeight),
              1.0f / float(levelPlusOneMipDepth),
--            quint32(level)
-+            quint32(level),
+-            0
++            0,
 +            isD3DMipmapGenSrgb(res->desc.Format),
 +            {}
          };
  
          QD3D12StagingArea::Allocation cbuf = workArea->get(sizeof(cbufData));
-@@ -4242,7 +4302,7 @@ void QD3D12MipmapGenerator3D::generate(QD3D12CommandBuffer *cbD, const QD3D12Obj
+@@ -4265,7 +4325,7 @@ void QD3D12MipmapGenerator3D::generate(QD3D12CommandBuffer *cbD, const QD3D12Obj
  
          QD3D12Descriptor srv = rhiD->shaderVisibleCbvSrvUavHeap.perFrameHeapSlice[rhiD->currentFrameSlot].get(1);
          D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc = {};
@@ -1581,8 +1581,8 @@ index 09a91ab931..7d44d3dca1 100644
 +        srvDesc.Format = toD3DMipmapGenReadFormat(res->desc.Format);
          srvDesc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
          srvDesc.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE3D;
-         srvDesc.Texture3D.MipLevels = res->desc.MipLevels;
-@@ -4254,7 +4314,7 @@ void QD3D12MipmapGenerator3D::generate(QD3D12CommandBuffer *cbD, const QD3D12Obj
+         srvDesc.Texture3D.MostDetailedMip = level;
+@@ -4278,7 +4338,7 @@ void QD3D12MipmapGenerator3D::generate(QD3D12CommandBuffer *cbD, const QD3D12Obj
          D3D12_CPU_DESCRIPTOR_HANDLE uavCpuHandle = uavStart.cpuHandle;
          const quint32 uavMipLevel = qMin(level + 1u, res->desc.MipLevels - 1u);
          D3D12_UNORDERED_ACCESS_VIEW_DESC uavDesc = {};
@@ -1591,7 +1591,7 @@ index 09a91ab931..7d44d3dca1 100644
          uavDesc.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE3D;
          uavDesc.Texture3D.MipSlice = uavMipLevel;
          uavDesc.Texture3D.WSize = UINT(-1);
-@@ -5811,7 +5871,11 @@ bool QD3D12Texture::create()
+@@ -5827,7 +5887,11 @@ bool QD3D12Texture::create()
                                                        : (is3D ? qMax(1, m_depth)
                                                                : 1));
      resourceDesc.MipLevels = mipLevelCount;
