@@ -64,3 +64,14 @@ if [[ ! -f "$FFMPEG_READY" ]]; then
   # is retried rather than silently accepted.
   touch "$FFMPEG_READY"
 fi
+
+# Vulkan-Headers 1.4.370 dropped the portability subset name. Backport
+# FFmpeg 8538c65284 for Linux and Windows, including already-prepared 9.1
+# trees. Skip the patch once the source no longer uses the removed macro.
+if [[ "$OSTYPE" != darwin* ]] &&
+   grep -q 'VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME' "$FFMPEG_SRC/libavutil/hwcontext_vulkan.c"; then
+  # MSYS has git but not necessarily patch. git apply resolves paths from
+  # the repository root on Windows, but the Linux container has no .git.
+  git apply --directory="$(git rev-parse --show-prefix 2>/dev/null || true)$FFMPEG_SRC" \
+    < ../common/patches/ffmpeg/0004-vulkan-portability-subset.patch || exit 1
+fi
