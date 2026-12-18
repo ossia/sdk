@@ -133,6 +133,8 @@ export FAUST_PRS="1281"
 export LLVM_MINGW_VERSION=20261215
 # renovate: datasource=github-tags depName=llvm/llvm-project
 export LLVM_VERSION=llvmorg-23.1.8
+# llvm-project-<LLVM_VERSION>.src.tar.xz, for MSYS/libcxx-score-alloc.sh
+export LLVM_PROJECT_SRC_SHA256=3c29e3e3f31b01df916fabbbf3590bb1901e6e88f96daa1891f9722a33916433
 # renovate: datasource=github-tags depName=openssl/openssl
 export OPENSSL_VERSION=4.1.1
 # qt5.git super-repo commit, not a tag: use the current 6.12 branch tip.

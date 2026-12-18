@@ -1,0 +1,24 @@
+; Extra exports of the rebuilt libc++.dll: PE forwarders, resolved by the
+; loader straight to score_alloc.dll (no extra hop at run time).
+;
+; The four nothrow operator new are not forwarded: libcxx_nothrow_new.cc
+; defines them in libc++.dll, as libc++abi does, around the forwarded throwing
+; operator new. score_alloc.dll has no C++ runtime and cannot catch what a
+; new_handler throws.
+EXPORTS
+  _Znwy=score_alloc._Znwy
+  _Znay=score_alloc._Znay
+  _ZnwySt11align_val_t=score_alloc._ZnwySt11align_val_t
+  _ZnaySt11align_val_t=score_alloc._ZnaySt11align_val_t
+  _ZdlPv=score_alloc._ZdlPv
+  _ZdaPv=score_alloc._ZdaPv
+  _ZdlPvy=score_alloc._ZdlPvy
+  _ZdaPvy=score_alloc._ZdaPvy
+  _ZdlPvRKSt9nothrow_t=score_alloc._ZdlPvRKSt9nothrow_t
+  _ZdaPvRKSt9nothrow_t=score_alloc._ZdaPvRKSt9nothrow_t
+  _ZdlPvSt11align_val_t=score_alloc._ZdlPvSt11align_val_t
+  _ZdaPvSt11align_val_t=score_alloc._ZdaPvSt11align_val_t
+  _ZdlPvySt11align_val_t=score_alloc._ZdlPvySt11align_val_t
+  _ZdaPvySt11align_val_t=score_alloc._ZdaPvySt11align_val_t
+  _ZdlPvSt11align_val_tRKSt9nothrow_t=score_alloc._ZdlPvSt11align_val_tRKSt9nothrow_t
+  _ZdaPvSt11align_val_tRKSt9nothrow_t=score_alloc._ZdaPvSt11align_val_tRKSt9nothrow_t
