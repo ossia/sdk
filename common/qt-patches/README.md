@@ -238,3 +238,18 @@ classes are no longer exported; shared builds keep `Q_OPENGL_EXPORT`. Code
 loaded by the JIT can no longer call a versioned function class on Windows;
 `QOpenGLFunctions` and `QOpenGLExtraFunctions` are unaffected. Not for
 upstream: it only undoes part of the static-export pick.
+
+### qtbase/0021-cocoa-notification-observers-need-the-cocoa-platform.patch
+
+`qcocoawindow.mm` installs its `NSNotificationCenter` observers from a
+`Q_CONSTRUCTOR_FUNCTION`, that is when the image holding the cocoa plugin is
+loaded. In the SDK's static Qt that image is the application, so the observers
+exist from startup even when another platform plugin is chosen
+(`QT_QPA_PLATFORM=offscreen` for headless and scripted runs). Their block takes
+every `QWindow::handle()` for a `QCocoaWindow` and calls `nativeWindow()` on it;
+under offscreen these are `QOffscreenWindow`s, so the first notification for an
+`NSWindow` that some other code opens sends `objc_msgSend` to garbage. score
+crashed this way when Cardinal's VST3 component opened a window from
+`IComponent::initialize()`. The block now returns when the cocoa integration
+is not the one in use; nothing changes under the cocoa platform. Still on Qt
+dev; not submitted upstream yet.

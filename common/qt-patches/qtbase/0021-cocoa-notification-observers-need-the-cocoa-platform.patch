@@ -1,0 +1,20 @@
+diff --git a/src/plugins/platforms/cocoa/qcocoawindow.mm b/src/plugins/platforms/cocoa/qcocoawindow.mm
+index d1c12e1d..46b68ac3 100644
+--- a/src/plugins/platforms/cocoa/qcocoawindow.mm
++++ b/src/plugins/platforms/cocoa/qcocoawindow.mm
+@@ -93,6 +93,15 @@ static void qRegisterNotificationCallbacks()
+         [center addObserverForName:notificationName.toNSString() object:nil queue:nil
+             usingBlock:^(NSNotification *notification) {
+ 
++            // The observers are installed when the image holding this plugin
++            // loads: in a static build, at startup, whichever platform plugin
++            // is then chosen. Under another one (offscreen, minimal) the
++            // platform windows are not QCocoaWindows, and an NSWindow opened by
++            // other code in the process (an audio plugin, say) must not be
++            // matched against them.
++            if (!QCocoaIntegration::instance())
++                return;
++
+             QVarLengthArray<QCocoaWindow *, 32> cocoaWindows;
+             if ([notification.object isKindOfClass:[NSWindow class]]) {
+                 NSWindow *nsWindow = notification.object;
