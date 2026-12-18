@@ -46,6 +46,9 @@ esac
 # `extra` ships its own per-dep tarballs, not the SDK prefix -- skip the packaging below.
 if [[ "$STAGE" == "extra" ]]; then exit 0; fi
 
+# Nothing that score links may require a newer macOS than it targets.
+./check-minos.sh "$INSTALL_PREFIX"
+
 # GNU tar invokes external xz; macOS bsdtar can ignore XZ_OPT. Use all cores
 # at a faster preset by default, keeping the .tar.xz release format.
 export XZ_OPT="${XZ_OPT:--T0 -3}"
