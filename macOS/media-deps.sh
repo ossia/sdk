@@ -65,6 +65,13 @@ export LDFLAGS="${LDFLAGS:-} -arch $MEDIA_DEPS_ARCH"
 # cmake does not read this from the environment; build-media-deps.sh passes it
 # as a -D cache variable and reads it from here.
 export CMAKE_OSX_ARCHITECTURES="$MEDIA_DEPS_ARCH"
+# The aarch64 assembly of x264 and x265 is compiled by commands that pass neither
+# $CFLAGS nor CMAKE_OSX_DEPLOYMENT_TARGET (x265: add_custom_command with
+# ${CMAKE_CXX_COMPILER} and its own ARM_ARGS; x264: $(AS) with ASFLAGS), so those
+# objects took the SDK version of the build machine as minimum (26.0, 27.0 on
+# newer runners) and ld warned when linking score for 12.0. clang reads this
+# variable whenever no -mmacosx-version-min is given.
+export MACOSX_DEPLOYMENT_TARGET="$MACOS_VERSION"
 
 # CROSS-COMPILATION. The macOS runners are Apple Silicon, so the x86_64 leg is a
 # cross build. cmake handles that from CMAKE_OSX_ARCHITECTURES, but meson and
