@@ -72,8 +72,10 @@ _md_marker_value() {
     glslang)        echo "$GLSLANG_VERSION" ;;
     libplacebo)     echo "$LIBPLACEBO_VERSION/$GLSLANG_VERSION/$VULKAN_HEADERS_VERSION/$MESON_GPU_VERSION" ;;
     dav1d)          echo "$DAV1D_VERSION" ;;
-    x264)           echo "$X264_VERSION" ;;
-    x265)           echo "$X265_VERSION" ;;
+    # Their assembly takes the minimum macOS from the environment only
+    # (macOS/media-deps.sh), so a new deployment target needs new objects.
+    x264)           echo "$X264_VERSION${MACOSX_DEPLOYMENT_TARGET:+/macos-$MACOSX_DEPLOYMENT_TARGET}" ;;
+    x265)           echo "$X265_VERSION${MACOSX_DEPLOYMENT_TARGET:+/macos-$MACOSX_DEPLOYMENT_TARGET}" ;;
     opus)           echo "$OPUS_VERSION" ;;
     vpx)            echo "$VPX_VERSION" ;;
     webp)           echo "$WEBP_VERSION" ;;
@@ -284,6 +286,10 @@ _md_build_x264() {
     # ./configure on the same tree finishes fine). There is nothing to clean on
     # a fresh clone anyway, and this needs no make at all.
     rm -f config.mak config.h x264_config.h x264.pc x264.def
+    # make does not see a changed deployment target or compiler: no object of
+    # an earlier build may survive.
+    rm -f libx264.a .depend
+    find . -name '*.o' -delete
     ./configure --prefix="$(_md_native_prefix)" \
       --enable-static --enable-pic --disable-cli \
       --disable-opencl --disable-avs --disable-swscale --disable-lavf --disable-ffms \
