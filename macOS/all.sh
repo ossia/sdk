@@ -46,9 +46,6 @@ esac
 # `extra` ships its own per-dep tarballs, not the SDK prefix -- skip the packaging below.
 if [[ "$STAGE" == "extra" ]]; then exit 0; fi
 
-# Nothing that score links may require a newer macOS than it targets.
-./check-minos.sh "$INSTALL_PREFIX"
-
 # GNU tar invokes external xz; macOS bsdtar can ignore XZ_OPT. Use all cores
 # at a faster preset by default, keeping the .tar.xz release format.
 export XZ_OPT="${XZ_OPT:--T0 -3}"
@@ -58,12 +55,19 @@ if [[ "$STAGE" == "core" ]]; then
   for d in llvm-libs qt6-static freetype harfbuzz; do
     [[ -e "$INSTALL_PREFIX/$d" ]] && core_paths+=("$INSTALL_PREFIX/$d")
   done
-  gtar -cJf "sdk-core-macOS-$TARGET_ARCH.tar.xz" "${core_paths[@]}"
+  package_paths=("${core_paths[@]}")
+  package="sdk-core-macOS-$TARGET_ARCH.tar.xz"
 else
   # media/full: the whole merged prefix is the shippable SDK. xz (not gzip) for
   # a smaller artifact and format uniformity with the Linux SDK. NB: consumers
   # fetch this by name -- the extension change must be mirrored downstream.
   # $SDK_ARCH, not $TARGET_ARCH: score fetches sdk-macOS-aarch64.tar.xz, the same
   # spelling as the Linux/mingw assets and as /opt/ossia-sdk-aarch64.
-  gtar -cJf "sdk-macOS-$SDK_ARCH.tar.xz" "$INSTALL_PREFIX"
+  package_paths=("$INSTALL_PREFIX")
+  package="sdk-macOS-$SDK_ARCH.tar.xz"
 fi
+
+# Nothing that score links may require a newer macOS than it targets: check
+# what the package holds, as gtar stores it.
+./check-minos.sh "${package_paths[@]}"
+gtar -cJf "$package" "${package_paths[@]}"
