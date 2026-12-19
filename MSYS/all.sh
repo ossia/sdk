@@ -24,6 +24,9 @@ build_core() {
   # and freetype needed by LLVM itself, must be built with that compiler rather
   # than whichever clang happens to be installed in the MSYS2 environment.
   ./llvm-deps.sh
+  # libc++.dll with operator new/delete forwarded to score_alloc.dll, so
+  # that score can bring its own allocator. Before anything runs the tools.
+  ./libcxx-score-alloc.sh
   ./zlib.sh
   ./freetype.sh
   ./llvm.sh

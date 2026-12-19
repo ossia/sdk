@@ -31,4 +31,7 @@
 !common/patches/freetype/*.patch
 !common/bzip2/CMakeLists.txt
 
+# Sources and module definitions of MSYS/libcxx-score-alloc.sh.
+!MSYS/score-alloc/**
+
 
