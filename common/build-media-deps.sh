@@ -273,28 +273,31 @@ _md_build_x264() {
   # for hours on 2026-08-08, taking out every platform's media build at once.
   # (github.com/mirror/x264 is NOT a usable fallback -- last commit 2024-02, and
   # it does not contain $X264_VERSION.)
+  # The driver tests this function, which turns off set -e inside it: without
+  # the explicit checks, a failed clone or cd would run the cleanup below in
+  # the caller's directory.
   _md_clone x264 "$X264_VERSION" https://github.com/ossia/x264 \
-                                 https://code.videolan.org/videolan/x264.git
+                                 https://code.videolan.org/videolan/x264.git || return 1
   # In-tree, unlike the other recipes: x264's configure refuses an out-of-tree
   # build as soon as a config.h/x264_config.h exists in the source dir, so any
   # earlier in-tree build (ours or a distro's) poisons it. distclean first so a
   # re-run on a runner that keeps its source dir starts from a clean state.
-  ( cd "$MEDIA_DEPS_SRC/x264"
+  ( cd "$MEDIA_DEPS_SRC/x264" || exit 1
     # Delete the generated files directly instead of "make distclean". On MSYS,
     # `make` is the native C:\gnu\bin\make.exe and running it over x264's
     # Makefile HANGS indefinitely (reproduced: distclean times out, while
     # ./configure on the same tree finishes fine). There is nothing to clean on
     # a fresh clone anyway, and this needs no make at all.
-    rm -f config.mak config.h x264_config.h x264.pc x264.def
+    rm -f config.mak config.h x264_config.h x264.pc x264.def || exit 1
     # make does not see a changed deployment target or compiler: no object of
     # an earlier build may survive.
-    rm -f libx264.a .depend
-    find . -name '*.o' -delete
+    rm -f libx264.a .depend || exit 1
+    find . -name '*.o' -delete || exit 1
     ./configure --prefix="$(_md_native_prefix)" \
       --enable-static --enable-pic --disable-cli \
       --disable-opencl --disable-avs --disable-swscale --disable-lavf --disable-ffms \
-      ${MD_X264_EXTRA_FLAGS:+"${MD_X264_EXTRA_FLAGS[@]}"}
-    _md_make -j"$NPROC"
+      ${MD_X264_EXTRA_FLAGS:+"${MD_X264_EXTRA_FLAGS[@]}"} || exit 1
+    _md_make -j"$NPROC" || exit 1
     _md_make install )
 }
 
