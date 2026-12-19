@@ -67,7 +67,8 @@ else
   package="sdk-macOS-$SDK_ARCH.tar.xz"
 fi
 
-# Nothing that score links may require a newer macOS than it targets: check
-# what the package holds, as gtar stores it.
+# No static archive score links may require a newer macOS than it targets:
+# check what the package holds, as gtar stores it. Loose objects and dylibs
+# are not checked.
 ./check-minos.sh "${package_paths[@]}"
 gtar -cJf "$package" "${package_paths[@]}"
