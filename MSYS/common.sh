@@ -36,11 +36,6 @@ export CXXFLAGS="-O3 $ARCHFLAGS"
 export LDFLAGS=""
 
 export PATH="$INSTALL_PREFIX/cmake/bin:$INSTALL_PREFIX/python:$INSTALL_PREFIX/python/Scripts:$TOOLS_ROOT:$PATH:/c/Program Files/Meson"
-if ! command -v mingw32-make &> /dev/null; then
-  export MAKE=make
-else
-  export MAKE=mingw32-make
-fi
 
 source ../common/versions.sh
 if [[ -f "$INSTALL_PREFIX/llvm/bin/clang.exe" ]]; then
@@ -52,6 +47,15 @@ if [[ -f "$INSTALL_PREFIX/llvm/bin/clang.exe" ]]; then
   export PATH=$INSTALL_PREFIX/llvm/bin:$PATH
   export CFLAGS="-O3 -fno-stack-protector -fnew-infallible "
   export CXXFLAGS="-O3 -fno-stack-protector -fnew-infallible "
+fi
+
+# After the llvm-mingw PATH above: its mingw32-make is the only make on the CI
+# runners. All.sh sources this file before llvm-deps.sh installs llvm-mingw, so
+# in a full build only the recipes that source it later find mingw32-make.
+if ! command -v mingw32-make &> /dev/null; then
+  export MAKE=make
+else
+  export MAKE=mingw32-make
 fi
 
 # ccache launcher for autotools/configure steps (ffmpeg, fftw); cmake steps use
