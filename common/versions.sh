@@ -113,9 +113,10 @@ export JACK_VERSION=17959465a722225a36a8b612aed26764036f258e
 # renovate: datasource=git-refs depName=portaudio/portaudio branch=master
 export PORTAUDIO_VERSION=628552cae0e9fefc3d035cc86ad93fa7574928cf
 # ossia/lv2kit: lv2/lv2kit with ossia/lilv, whose plug-in path strings come
-# from the C library's malloc (score may link its own allocator).
+# from the C library's malloc with -Dlilv:system_allocator=true (Linux/lv2.sh),
+# since score may link its own allocator.
 # renovate: datasource=git-refs depName=ossia/lv2kit branch=ossia-2026-12
-export LV2KIT_VERSION=d1b0de2e280e327558aef67d89978a8b9242b8e0
+export LV2KIT_VERSION=8c899788ee75f89756663f48fc090391a0a27739
 # Faust does tag releases (2.85.9 is the latest) but the SDK tracks master-dev:
 # the stable tags lag it by a month or so, and the fixes in FAUST_PRS are written
 # against master-dev. Full SHA, because a shallow clone can only fetch a commit
