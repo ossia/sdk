@@ -19,7 +19,6 @@ mingw-w64-$TOOLCHAIN-7zip
 git
 wget
 diffutils
-yasm
 perl
 tar
 unzip

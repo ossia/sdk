@@ -205,7 +205,7 @@ jobs:
           # C:/Program Files/LLVM (MSVC-target clang) ahead of /clang64/bin, so
           # early deps build as MSVC .lib instead of mingw .a and Qt can't link
           # them. Python+meson come from MSYS2 (deps.sh) instead.
-          install: git wget tar unzip diffutils yasm
+          install: git wget tar unzip diffutils
 
       - name: Build SDK
         working-directory: MSYS
