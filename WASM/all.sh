@@ -25,6 +25,7 @@ build_core() {
   # instead. Re-enable together with faust below when needed.
   # ./llvm-deps.sh
   # ./llvm.sh
+  ./zstd.sh       # Qt's zstd feature, and score's zstd
   ./qt-deps.sh
   ./qt.sh
 }

@@ -31,4 +31,5 @@
 !common/patches/freetype/*.patch
 !common/bzip2/CMakeLists.txt
 
-
+# Installed next to the WASM Qt by WASM/qt.sh.
+!WASM/qt.toolchain.extra.cmake
