@@ -10,6 +10,7 @@ STAGE="${STAGE:-full}"
 
 build_core() {
   ./freetype.sh
+  ./zstd.sh
   # Before qt.sh -- see the note in Linux/build-all.sh (-system-webp).
   ./media-deps.sh libjpeg webp
   ./qt.sh
@@ -52,7 +53,7 @@ export XZ_OPT="${XZ_OPT:--T0 -3}"
 if [[ "$STAGE" == "core" ]]; then
   # Ship only the core-owned top-level dirs (allowlist); media is added later.
   core_paths=()
-  for d in llvm-libs qt6-static freetype harfbuzz; do
+  for d in llvm-libs qt6-static freetype harfbuzz sysroot; do
     [[ -e "$INSTALL_PREFIX/$d" ]] && core_paths+=("$INSTALL_PREFIX/$d")
   done
   package_paths=("${core_paths[@]}")
