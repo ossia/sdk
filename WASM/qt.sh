@@ -61,13 +61,20 @@ mkdir -p qt6-build-static
      -feature-wasm-jspi -feature-wasm-exceptions \
      -feature-wasm-simd128 \
      -feature-opengles3 \
-     -no-feature-zstd \
+     -feature-zstd \
      -qt-host-path /opt/ossia-sdk-wasm/qt6-host \
      -platform wasm-emscripten \
-     -no-feature-quick3d-assimp
+     -no-feature-quick3d-assimp \
+     -- \
+     -Dzstd_DIR=$INSTALL_PREFIX/sysroot/lib/cmake/zstd
   cmake .  -DCMAKE_C_FLAGS="$CFLAGS" \
   -DCMAKE_CXX_FLAGS="$CXXFLAGS" \
   -DCMAKE_CXX_STANDARD=23
   ninja
   ninja install
 )
+
+# Qt6Core now needs the SDK's zstd. The emscripten toolchain only searches below
+# its root paths, which do not include sysroot/: this file, which Qt's toolchain
+# includes, adds it, for every project configured with this Qt's qt-cmake.
+cp qt.toolchain.extra.cmake "$INSTALL_PREFIX/qt-wasm/lib/cmake/Qt6/"
