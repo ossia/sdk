@@ -27,6 +27,19 @@ make install
 
 which will install the libraries in `c:\ffmpeg`
 
+# zstd (MSVC)
+
+From Git Bash or an MSYS2 shell, with git and cmake on PATH, in this directory:
+
+```
+./zstd.sh
+```
+
+It builds zstd with cl and installs it in `c:\ossia-sdk-msvc\sysroot`
+(`INSTALL_PREFIX` changes the SDK root), with its CMake package in
+`sysroot\lib\cmake\zstd`, where score looks for it. Do not copy the MinGW
+SDK's `libzstd.a` there: it is not linkable by MSVC.
+
 # Qt (MSVC)
 
 Just download the latest official Qt
