@@ -14,14 +14,16 @@ LLVM_PATCHES_DIR="$(CDPATH='' cd -- "$(dirname "${BASH_SOURCE[0]}")/patches" && 
 # from the checkout (the patch or the configure then failed; the clone's
 # progress output stopped at 29 %, 49 % and 89 %). Why is not known, so the
 # result is checked rather than the status trusted, and a failure prints what
-# is needed to tell the causes apart.
+# is needed to tell the causes apart. When git is gone and has left its
+# index.lock, that clone cannot be finished: another one is made.
 _llvm_clone() (
   # No `local`: the function is a subshell already, and bash 3.2 (macOS) runs
   # the EXIT trap after dropping a function's locals.
   status=0
-  tmp=$(mktemp -d "$PWD/llvm.XXXXXX") || exit 1
-  trace="$tmp.trace2"
-  trap 'rm -rf "$tmp" "$trace"' EXIT
+  try=1
+  tries=3
+  private=$(mktemp -d "$PWD/llvm.XXXXXX") || exit 1
+  trap 'rm -rf "$private"' EXIT
 
   _llvm_report() {
     echo "llvm: $1" >&2
@@ -47,29 +49,46 @@ _llvm_clone() (
       git -C "$tmp" -c core.fsmonitor=false diff --quiet HEAD --
   }
 
-  # Shallow clones need the tag up front (-b); full clones keep the original
-  # default-branch-then-checkout behaviour for local development.
-  GIT_TRACE2_PERF="$trace" \
-    git clone $SDK_CLONE_DEPTH ${SDK_CLONE_DEPTH:+-b "$LLVM_VERSION"} \
-      https://github.com/llvm/llvm-project.git "$tmp" || status=$?
-  if [[ $status != 0 ]]; then
-    _llvm_report "git clone failed"
-    exit 1
-  fi
-
-  # A git that still holds the index lock is still writing: wait for it, for
-  # at most 20 minutes, and never take its lock away.
-  deadline=$((SECONDS + 1200))
-  if [[ -e "$tmp/.git/index.lock" ]]; then
-    _llvm_report "the clone returned while .git/index.lock exists; waiting for it"
-    while [[ -e "$tmp/.git/index.lock" ]] && (( SECONDS < deadline )); do
-      sleep 5
+  # A git that still holds the index lock may still be writing: its lock is
+  # never taken away. Wait until it is released, until nothing has been written
+  # in the clone for three rounds of a minute, or for at most 20 minutes.
+  _llvm_wait_for_lock() {
+    deadline=$((SECONDS + 1200))
+    idle=0
+    while [[ -e "$tmp/.git/index.lock" ]]; do
+      (( idle < 3 && SECONDS < deadline )) || return 1
+      touch "$private/round"
+      sleep 60
+      if [[ -n "$(find "$tmp" -newer "$private/round" -print 2>/dev/null | head -n 1)" ]]; then
+        idle=0
+      else
+        idle=$((idle + 1))
+      fi
     done
-    if [[ -e "$tmp/.git/index.lock" ]]; then
-      _llvm_report "giving up: .git/index.lock still held after 20 minutes"
+  }
+
+  while true; do
+    tmp="$private/$try"
+    trace="$tmp.trace2"
+    # Shallow clones need the tag up front (-b); full clones keep the original
+    # default-branch-then-checkout behaviour for local development.
+    GIT_TRACE2_PERF="$trace" \
+      git clone $SDK_CLONE_DEPTH ${SDK_CLONE_DEPTH:+-b "$LLVM_VERSION"} \
+        https://github.com/llvm/llvm-project.git "$tmp" || status=$?
+    if [[ $status != 0 ]]; then
+      _llvm_report "git clone failed"
       exit 1
     fi
-  fi
+
+    [[ -e "$tmp/.git/index.lock" ]] || break
+    _llvm_report "the clone returned while .git/index.lock exists; waiting for it"
+    _llvm_wait_for_lock && break
+    _llvm_report "clone $try of $tries left .git/index.lock behind"
+    (( try < tries )) || exit 1
+    # Room for the next one. What cannot be removed now goes at the exit.
+    rm -rf "$tmp" || true
+    try=$((try + 1))
+  done
 
   # `clone -b` already checked a shallow clone out.
   if [[ -z "${SDK_CLONE_DEPTH:-}" ]]; then
