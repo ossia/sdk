@@ -1,0 +1,197 @@
+name: Build onnxruntime
+
+# `extra` stage for the desktop platforms: onnxruntime built from source (our
+# ossia/onnxruntime ref, see common/build-onnxruntime.sh and common/versions.sh)
+# and shipped as onnxruntime-<ver>-<tag>.tar.xz release assets, for
+# score-addon-onnx / sherpa-plugins to fetch instead of Microsoft's NuGet
+# runtimes. The wasm archive is built by wasm.yml, after the wasm SDK whose
+# emsdk it uses.
+#
+# Not jobs in sdk.yml: they need nothing from the core/media SDK (each builds
+# with the platform's own toolchain and onnxruntime's vendored deps), and an LTO
+# build of onnxruntime is hours of runner time that only needs redoing when the
+# recipe or the pin changes. Hence the path filters; they do not apply to tag
+# pushes, so every sdkNN release still gets the assets. Publishing follows
+# wasm.yml: an sdkNN tag push -> that tag's release, a master push / dispatch ->
+# continuous, a PR -> workflow artifacts only.
+
+on:
+  push:
+    branches: [ master ]
+    tags: [ 'sdk*' ]
+    paths:
+      - common/build-onnxruntime.sh
+      - common/versions.sh
+      - macOS/onnxruntime.sh
+      - macOS/common.sh
+      - Linux/onnxruntime.sh
+      - Linux/create-extra.sh
+      - Linux/Dockerfile.centos
+      - Linux/CentOS/common.release.sh
+      - MSVC/onnxruntime.sh
+      - .github/onnxruntime-smoke.py
+      - .github/workflows/onnxruntime.yml
+  pull_request:
+    paths:
+      - common/build-onnxruntime.sh
+      - common/versions.sh
+      - macOS/onnxruntime.sh
+      - macOS/common.sh
+      - Linux/onnxruntime.sh
+      - Linux/create-extra.sh
+      - Linux/Dockerfile.centos
+      - Linux/CentOS/common.release.sh
+      - MSVC/onnxruntime.sh
+      - .github/onnxruntime-smoke.py
+      - .github/workflows/onnxruntime.yml
+  workflow_dispatch:
+
+concurrency:
+  group: onnxruntime-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write   # publish the onnxruntime archives to a release
+
+env:
+  SDK_RELEASE: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'continuous' }}
+  SDK_ROLLING: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  extra-macos:
+    name: extra-macos-${{ matrix.arch }}
+    runs-on: macos-15
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # x86_64 is cross-built on the arm64 runner, like the x86_64 SDK, and
+          # smoke-tested under Rosetta.
+          - { arch: arm64,  run: '' }
+          - { arch: x86_64, run: 'arch -x86_64' }
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build onnxruntime (extra)
+        working-directory: macOS
+        env:
+          STAGE: extra
+          TARGET_ARCH: ${{ matrix.arch }}
+        run: |
+          ./deps.sh
+          source ./common.sh
+          ./all.sh
+
+      - name: Smoke test
+        run: |
+          v="$(bash -c 'source common/versions.sh; echo $ONNXRUNTIME_VERSION')"
+          ${{ matrix.run }} /usr/bin/python3 .github/onnxruntime-smoke.py \
+            macOS/onnxruntime-$v-macos-${{ matrix.arch }}.tar.xz "$v"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: onnxruntime-macos-${{ matrix.arch }}
+          path: macOS/onnxruntime-*-macos-${{ matrix.arch }}.tar.xz
+          if-no-files-found: error
+
+      - name: Publish onnxruntime to release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for f in macOS/onnxruntime-*-macos-${{ matrix.arch }}.tar.xz; do
+            bash .github/publish-sdk.sh "$SDK_RELEASE" "$f" "$SDK_ROLLING"
+          done
+
+  extra-linux:
+    name: extra-linux-${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64,  runner: ubuntu-24.04 }
+          - { arch: aarch64, runner: ubuntu-24.04-arm }
+    steps:
+      - uses: actions/checkout@v4
+
+      # In the SDK's AlmaLinux 9 image, like the Linux SDK: see create-extra.sh.
+      - name: Build onnxruntime (extra, Docker)
+        working-directory: Linux
+        env:
+          CPU_ARCH: ${{ matrix.arch }}
+        run: ./create-extra.sh
+
+      - name: Smoke test
+        run: |
+          v="$(bash -c 'source common/versions.sh; echo $ONNXRUNTIME_VERSION')"
+          python3 .github/onnxruntime-smoke.py \
+            Linux/onnxruntime-$v-linux-${{ matrix.arch }}.tar.xz "$v"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: onnxruntime-linux-${{ matrix.arch }}
+          path: Linux/onnxruntime-*-linux-${{ matrix.arch }}.tar.xz
+          if-no-files-found: error
+
+      - name: Publish onnxruntime to release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for f in Linux/onnxruntime-*-linux-${{ matrix.arch }}.tar.xz; do
+            bash .github/publish-sdk.sh "$SDK_RELEASE" "$f" "$SDK_ROLLING"
+          done
+
+  extra-windows:
+    name: extra-windows-${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x86_64, runner: windows-2022,   python_arch: x64 }
+          - { arch: arm64,  runner: windows-11-arm, python_arch: arm64 }
+    defaults:
+      run:
+        shell: bash   # Git Bash; MSVC is found by CMake's Visual Studio generator
+    steps:
+      - run: git config --global core.longpaths true
+
+      - uses: actions/checkout@v4
+
+      # build.py targets the architecture of the Python running it.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: ${{ matrix.python_arch }}
+
+      - name: Build onnxruntime (extra, MSVC)
+        working-directory: MSVC
+        env:
+          TARGET_ARCH: ${{ matrix.arch }}
+        run: ./onnxruntime.sh
+
+      - name: Smoke test
+        run: |
+          v="$(bash -c 'source common/versions.sh; echo $ONNXRUNTIME_VERSION')"
+          python .github/onnxruntime-smoke.py \
+            MSVC/onnxruntime-$v-windows-${{ matrix.arch }}.tar.xz "$v"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: onnxruntime-windows-${{ matrix.arch }}
+          path: MSVC/onnxruntime-*-windows-${{ matrix.arch }}.tar.xz
+          if-no-files-found: error
+
+      - name: Publish onnxruntime to release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for f in MSVC/onnxruntime-*-windows-${{ matrix.arch }}.tar.xz; do
+            bash .github/publish-sdk.sh "$SDK_RELEASE" "$f" "$SDK_ROLLING"
+          done
