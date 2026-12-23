@@ -120,18 +120,6 @@ created with `D3D11_BIND_SHADER_RESOURCE` too. Only D3D11 understands the
 marker, so score enables the option for `QRhi::D3D11` only. The two patches
 go together. Not submitted upstream yet.
 
-### qtbase/0010-rhi-vk-depth-resolve-is-a-depth-attachment-write.patch
-
-`toVkLayout()` maps `TexDepthResolveOutput` to
-`VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL`, while `toVkAccess()` mapped
-it to `VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT` and the resolve target was
-registered with `TexColorOutputStage`. Layout and access disagreed, so the
-validation layer rejected every barrier on a depth resolve target
-(UNASSIGNED-BestPractices-ImageBarrierAccessLayout: 180 in a 30-frame 4x MSAA
-clustered scene before, 0 after, image unchanged). A depth resolve is now a
-depth-stencil attachment write. Touches neither region of the earlier
-qrhivulkan.cpp patches. Not submitted upstream yet.
-
 ### qtbase/0011-rhi-metal-skip-generatemips-on-single-level-textures.patch
 
 `-[MTLBlitCommandEncoder generateMipmapsForTexture:]` aborts under the Metal
@@ -253,3 +241,20 @@ crashed this way when Cardinal's VST3 component opened a window from
 `IComponent::initialize()`. The block now returns when the cocoa integration
 is not the one in use; nothing changes under the cocoa platform. Still on Qt
 dev; not submitted upstream yet.
+
+### qtbase/0022-rhi-vk-depth-resolve-starts-in-the-attachment-layout.patch
+
+The depth resolve attachment of an offscreen pass entered it from
+`VK_IMAGE_LAYOUT_UNDEFINED`, although the resource tracking has already put the
+texture in its attachment layout. The synchronization validation does not count
+`pDepthStencilResolveAttachment` as a use of the attachment, so it places that
+transition at the end of the pass, where nothing can order it: two passes that
+resolve into one texture gave SYNC-HAZARD-WRITE-AFTER-WRITE. The attachment now
+starts in the layout it is in.
+
+It replaces 0010, which made a depth resolve a depth-stencil attachment write
+to silence UNASSIGNED-BestPractices-ImageBarrierAccessLayout. Vulkan
+synchronizes the resolve of a multisampled depth as a color attachment write,
+in the color attachment output stage, as Qt has it; with 0010 the barrier after
+the pass missed that write. The best practices warning is expected back. Not
+submitted upstream yet.
