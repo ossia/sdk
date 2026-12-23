@@ -42,6 +42,12 @@ if [[ ! -d "ffmpeg-$VERSION" ]]; then
   fi
 fi
 
+# Same backport as in common/clone-ffmpeg.sh.
+if grep -q 'av_assert0(v->input);' "ffmpeg-$VERSION/libavformat/hls.c"; then
+  git apply --directory="$(git rev-parse --show-prefix 2>/dev/null || true)ffmpeg-$VERSION" \
+    < ../common/patches/ffmpeg/0005-hls-reopen-after-failed-segment.patch || exit 1
+fi
+
 mkdir  -p ffmpeg-build
 cd ffmpeg-build
 
