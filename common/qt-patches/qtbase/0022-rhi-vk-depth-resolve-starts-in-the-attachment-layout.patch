@@ -1,0 +1,38 @@
+From 6432734765339d0a1414a77437fc5b0bb4c793c7 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Jean-Micha=C3=ABl=20Celerier?=
+ <jeanmichael.celerier@gmail.com>
+Date: Wed, 23 Dec 2026 17:05:43 -0500
+Subject: [PATCH] rhi: vulkan: a depth resolve target enters its pass in the
+ attachment layout
+
+The resource tracking puts the depth resolve texture in
+VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL before the pass, but the
+attachment started from VK_IMAGE_LAYOUT_UNDEFINED. The validation layer
+does not count pDepthStencilResolveAttachment as a use of the attachment
+(AttachmentTracker, layers/state_tracker/render_pass_state.cpp), so it
+moves that transition to the end of the pass, after which nothing can
+order it: two passes resolving into one texture in a command buffer were
+reported as SYNC-HAZARD-WRITE-AFTER-WRITE at vkCmdEndRenderPass, and no
+subpass dependency or barrier silenced it.
+
+The texture is already in the final layout: start from it. The resolve
+overwrites the contents, loadOp stays DONT_CARE.
+---
+ src/gui/rhi/qrhivulkan.cpp | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/src/gui/rhi/qrhivulkan.cpp b/src/gui/rhi/qrhivulkan.cpp
+index 05c82b62..5f08c872 100644
+--- a/src/gui/rhi/qrhivulkan.cpp
++++ b/src/gui/rhi/qrhivulkan.cpp
+@@ -2302,7 +2302,9 @@ bool QRhiVulkan::createOffscreenRenderPass(QVkRenderPassDescriptor *rpD,
+         attDesc.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+         attDesc.stencilLoadOp = attDesc.loadOp;
+         attDesc.stencilStoreOp = attDesc.storeOp;
+-        attDesc.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
++        // The resource tracking leaves the texture in this layout before the
++        // pass, so there is no transition from UNDEFINED to synchronize.
++        attDesc.initialLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+         attDesc.finalLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL;
+         rpD->attDescs.append(attDesc);
+         rpD->dsResolveRef = { uint32_t(rpD->attDescs.size() - 1), VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL };
