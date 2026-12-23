@@ -75,3 +75,10 @@ if [[ "$OSTYPE" != darwin* ]] &&
   git apply --directory="$(git rev-parse --show-prefix 2>/dev/null || true)$FFMPEG_SRC" \
     < ../common/patches/ffmpeg/0004-vulkan-portability-subset.patch || exit 1
 fi
+
+# An HLS server that goes away otherwise aborts the program that reads from it.
+# Backport of FFmpeg d7c5c6b82d, including for already-prepared 9.1 trees.
+if grep -q 'av_assert0(v->input);' "$FFMPEG_SRC/libavformat/hls.c"; then
+  git apply --directory="$(git rev-parse --show-prefix 2>/dev/null || true)$FFMPEG_SRC" \
+    < ../common/patches/ffmpeg/0005-hls-reopen-after-failed-segment.patch || exit 1
+fi
