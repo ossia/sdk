@@ -92,6 +92,7 @@
     {
       matchPackageNames: ["llvm/llvm-project"],
       versioning: "regex:^llvmorg-(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$",
+      prBodyNotes: ["Update LLVM_PROJECT_SRC_SHA256 to this llvm-project-*.src.tar.xz; LLVM_VERSION must stay the LLVM of LLVM_MINGW_VERSION (MSYS/libcxx-score-alloc.sh checks both)."],
     },
     {
       matchPackageNames: ["mstorsjo/llvm-mingw"],
